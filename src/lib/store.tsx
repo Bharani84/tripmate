@@ -2,6 +2,7 @@
 // otherwise runs a demo with sample people so the screens can be tried without an account.
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import { supabase, hasBackend } from './supabase';
 import { dateKey, LogAction, LogEntry, Reminder } from './recurrence';
 import { PEOPLE_COLORS } from '../theme';
@@ -160,7 +161,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     sendCode: async (email) => {
       if (!supabase) return null;
-      const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+      // On the web, the email's link (if someone taps it instead of typing the code) comes back to this site.
+      const back = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin + (process.env.EXPO_PUBLIC_BASE_PATH ?? '') + '/' : undefined;
+      const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: back } });
       return err(error);
     },
     verifyCode: async (email, code) => {

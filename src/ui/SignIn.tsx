@@ -31,7 +31,7 @@ export function SignIn() {
         ) : (
           <>
             <Text style={[T.body, { textAlign: 'center' }]}>We sent a code to {email.trim()}</Text>
-            <TextInput value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 8))} placeholder="Code from the email" placeholderTextColor={C.muted} keyboardType="number-pad" autoComplete="one-time-code" style={[input, { textAlign: 'center', letterSpacing: 6 }]} onSubmitEditing={verify} />
+            <TextInput value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 8))} placeholder="Code from the email" placeholderTextColor={C.muted} keyboardType="number-pad" autoComplete="one-time-code" style={[input, { textAlign: 'center', letterSpacing: code ? 6 : 0 }]} onSubmitEditing={verify} />
             <Button label={busy ? 'Checking…' : 'Sign in'} disabled={code.length < 6 || busy} onPress={verify} style={{ height: 52 }} />
             <Button label="Use a different email" kind="outline" onPress={() => { setSent(false); setCode(''); }} />
           </>
