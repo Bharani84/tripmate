@@ -1,0 +1,22 @@
+import 'expo-sqlite/localStorage/install';
+import { AppState, Platform } from 'react-native';
+import { createClient } from '@supabase/supabase-js';
+
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+// Until the keys are in .env, the app runs in demo mode with sample data.
+export const hasBackend = !!(url && key);
+
+export const supabase = hasBackend
+  ? createClient(url!, key!, {
+      auth: { storage: localStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: Platform.OS === 'web' },
+    })
+  : null;
+
+if (supabase && Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
+}

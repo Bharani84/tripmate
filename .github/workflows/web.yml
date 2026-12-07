@@ -1,0 +1,33 @@
+# Builds the web version and puts it on GitHub Pages: https://bharani84.github.io/tripmate
+name: Web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    env:
+      # Public by design (the publishable key is meant to ship inside the app).
+      EXPO_PUBLIC_SUPABASE_URL: https://rpjlqggslpbkdzuszlsc.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_-XXSZ9PFWkD_Ax1thn8i8w_L_Xrr9D0
+      EXPO_PUBLIC_BASE_PATH: /tripmate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npx tsc --noEmit
+      - run: npx expo export --platform web
+      - run: cp dist/index.html dist/404.html   # lets links like /join/abc open the app
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: deploy
+        uses: actions/deploy-pages@v4

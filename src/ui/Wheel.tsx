@@ -1,0 +1,41 @@
+import { useEffect, useRef } from 'react';
+import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
+import { C, F } from '../theme';
+
+const H = 40;
+
+/** iPhone-alarm style rolling column. Scroll, or tap a value. */
+export function Wheel<V extends string | number>({ values, value, onChange, format = String, label }: { values: V[]; value: V; onChange: (v: V) => void; format?: (v: V) => string; label: string }) {
+  const ref = useRef<ScrollViewInstance>(null);
+  const idx = Math.max(0, values.indexOf(value));
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => { ref.current?.scrollTo({ y: idx * H, animated: false }); }, [idx]);
+  const settle = (y: number) => { const i = Math.max(0, Math.min(values.length - 1, Math.round(y / H))); if (values[i] !== value) onChange(values[i]); ref.current?.scrollTo({ y: i * H, animated: true }); };
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const y = e.nativeEvent.contentOffset.y; clearTimeout(timer.current); timer.current = setTimeout(() => settle(y), 140); };
+  return (
+    <View style={{ width: 72, height: H * 5 }} accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: format(value) }}>
+      <ScrollView ref={ref} showsVerticalScrollIndicator={false} snapToInterval={H} decelerationRate="fast" onScroll={onScroll} scrollEventThrottle={32}
+        contentContainerStyle={{ paddingVertical: H * 2 }}>
+        {values.map((v, i) => {
+          const d = Math.abs(i - idx);
+          return (
+            <Pressable key={String(v)} onPress={() => onChange(v)} style={{ height: H, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: d === 0 ? F.bold : F.medium, fontSize: d === 0 ? 28 : d === 1 ? 22 : 17, color: d === 0 ? C.text : C.muted, opacity: d === 0 ? 1 : d === 1 ? 0.8 : 0.4 }}>{format(v)}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+export function TimeWheels({ h, m, ap, onChange }: { h: number; m: number; ap: 'AM' | 'PM'; onChange: (h: number, m: number, ap: 'AM' | 'PM') => void }) {
+  return (
+    <View style={{ height: H * 5, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, borderTopWidth: 1, borderTopColor: '#F1EAE0' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, top: H * 2, height: H, borderRadius: 10, backgroundColor: C.pill }} />
+      <Wheel label="Hour" values={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]} value={h} onChange={(v) => onChange(v, m, ap)} />
+      <Wheel label="Minute" values={Array.from({ length: 60 }, (_, i) => i)} value={m} format={(v) => String(v).padStart(2, '0')} onChange={(v) => onChange(h, v, ap)} />
+      <Wheel label="AM or PM" values={['AM', 'PM'] as ('AM' | 'PM')[]} value={ap} onChange={(v) => onChange(h, m, v)} />
+    </View>
+  );
+}

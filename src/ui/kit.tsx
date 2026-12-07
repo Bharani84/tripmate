@@ -1,0 +1,137 @@
+import { ReactNode, useRef, useState } from 'react';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { C, F, ICON } from '../theme';
+import { Icon } from './Icon';
+
+export const T = StyleSheet.create({
+  h: { fontFamily: F.bold, fontSize: 17, color: C.text },
+  note: { fontFamily: F.bold, fontSize: 13, color: C.accent },
+  title: { fontFamily: F.bold, fontSize: 15, color: C.text },
+  sub: { fontFamily: F.regular, fontSize: 12, color: C.sub },
+  body: { fontFamily: F.medium, fontSize: 15, color: C.text },
+  label: { fontFamily: F.semibold, fontSize: 16, color: C.text },
+});
+
+export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  return <View style={[s.card, style]}>{children}</View>;
+}
+
+export function CardHeader({ title, note, onNote }: { title: string; note?: string; onNote?: () => void }) {
+  return (
+    <View style={s.cardHead}>
+      <Text style={T.h}>{title}</Text>
+      {note ? (onNote ? <Pressable onPress={onNote} hitSlop={10}><Text style={T.note}>{note}</Text></Pressable> : <Text style={T.note}>{note}</Text>) : null}
+    </View>
+  );
+}
+
+export function Tick({ on, square, onPress, label }: { on: boolean; square?: boolean; onPress: () => void; label: string }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress} hitSlop={8}
+      style={{ width: 44, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: square ? 26 : 28, height: square ? 26 : 28, borderRadius: square ? 8 : 14, borderWidth: 2, borderColor: on ? C.accent : C.ring, backgroundColor: on ? C.accent : C.card, alignItems: 'center', justifyContent: 'center' }}>
+        {on ? <Icon d={ICON.check} size={14} color="#FFFFFF" width={3.4} /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+export function Pill({ text }: { text: string }) {
+  return <View style={s.pill}><Text style={s.pillText}>{text}</Text></View>;
+}
+
+/** A row you can swipe left to delete. */
+export function SwipeRow({ children, onDelete }: { children: ReactNode; onDelete: () => void }) {
+  const x = useRef(new Animated.Value(0)).current;
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderMove: (_e, g) => x.setValue(Math.min(0, g.dx)),
+    onPanResponderRelease: (_e, g) => {
+      if (g.dx < -90) Animated.timing(x, { toValue: -500, duration: 160, useNativeDriver: false }).start(() => { onDelete(); x.setValue(0); });
+      else Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: false }).start(),
+  })).current;
+  return (
+    <View style={{ overflow: 'hidden' }}>
+      <View style={s.swipeBg}><Icon d={ICON.trash} size={16} color="#FFFFFF" width={2.4} /><Text style={s.swipeText}>Delete</Text></View>
+      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: C.card }}>{children}</Animated.View>
+    </View>
+  );
+}
+
+export function AddRow({ label, onPress, square }: { label: string; onPress: () => void; square?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={s.addRow}>
+      <View style={{ width: square ? 26 : 28, height: square ? 26 : 28, borderRadius: square ? 8 : 14, borderWidth: 2, borderStyle: 'dashed', borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon d={ICON.plus} size={14} color={C.accent} width={3} />
+      </View>
+      <Text style={[T.title, { color: C.accent }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** "Completed (3)" or "Deleted (1)" fold. */
+export function Fold({ label, count, children, icon = ICON.check }: { label: string; count: number; children: ReactNode; icon?: string }) {
+  const [open, setOpen] = useState(false);
+  if (!count) return null;
+  return (
+    <View>
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={s.fold}>
+        <View style={s.foldIcon}><Icon d={icon} size={14} color={C.accent} width={2.6} /></View>
+        <Text style={[T.title, { color: C.sub, flex: 1, fontFamily: F.semibold, fontSize: 14 }]}>{label} ({count})</Text>
+        <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}><Icon d={ICON.chevron} size={18} color={C.sub} /></View>
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
+export function Chip({ label, on, onPress, style }: { label: string; on: boolean; onPress: () => void; style?: ViewStyle }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
+      style={[{ height: 38, paddingHorizontal: 13, borderRadius: 999, borderWidth: 2, borderColor: on ? C.accent : C.line, backgroundColor: on ? C.soft : C.card, alignItems: 'center', justifyContent: 'center' }, style]}>
+      <Text style={{ fontFamily: F.bold, fontSize: 14, color: on ? C.ink : C.text }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Button({ label, onPress, kind = 'solid', style, disabled }: { label: string; onPress: () => void; kind?: 'solid' | 'outline' | 'danger'; style?: ViewStyle; disabled?: boolean }) {
+  const bg = kind === 'solid' ? C.accent : C.card;
+  const fg: TextStyle['color'] = kind === 'solid' ? '#FFFFFF' : kind === 'danger' ? C.danger : C.text;
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
+      style={[{ height: 44, borderRadius: 12, backgroundColor: bg, borderWidth: kind === 'solid' ? 0 : 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, opacity: disabled ? 0.5 : 1 }, style]}>
+      <Text style={{ fontFamily: F.bold, fontSize: 15, color: fg }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Switch({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
+  return (
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress}
+      style={{ width: 52, height: 32, borderRadius: 999, padding: 3, backgroundColor: on ? C.accent : '#D9D4CB', alignItems: on ? 'flex-end' : 'flex-start' }}>
+      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF' }} />
+    </Pressable>
+  );
+}
+
+export function Avatar({ name, color, size = 32 }: { name: string; color: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontFamily: F.heavy, color: '#FFFFFF', fontSize: size * 0.44 }}>{name[0]}</Text>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  card: { borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingBottom: 4 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderBottomWidth: 1, borderBottomColor: C.divider },
+  pill: { height: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: C.pill, justifyContent: 'center' },
+  pillText: { fontFamily: F.heavy, fontSize: 12, color: C.accent },
+  swipeBg: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: C.danger, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, paddingRight: 18 },
+  swipeText: { fontFamily: F.heavy, fontSize: 13, color: '#FFFFFF' },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, borderBottomWidth: 1, borderBottomColor: C.divider },
+  fold: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  foldIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.pill, alignItems: 'center', justifyContent: 'center' },
+});
