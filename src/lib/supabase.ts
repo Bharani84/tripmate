@@ -10,7 +10,8 @@ export const hasBackend = !!(url && key);
 
 export const supabase = hasBackend
   ? createClient(url!, key!, {
-      auth: { storage: localStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: Platform.OS === 'web' },
+      // 'implicit' so the email link works even when Gmail opens it in a different browser.
+      auth: { storage: localStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: Platform.OS === 'web', flowType: 'implicit' },
     })
   : null;
 
