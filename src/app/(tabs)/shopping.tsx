@@ -14,7 +14,7 @@ const SHOP_ICON: Record<string, string> = { Supermarket: ICON.store, Pharmacy: I
 export default function Shopping() {
   const st = useStore(), router = useRouter(), stay = useStay();
   const add = (shop?: string) => router.push({ pathname: '/add-item', params: shop ? { shop } : {} });
-  // Only show shops that have something in them (bought or deleted items still count, so Undo/Restore stay reachable).
+  // Only show shops that have something in them (bought or cleared items still count, so Undo/Restore stay reachable).
   const used = [...SHOPS, ...st.shopping.map((b) => b.shop).filter((x) => !SHOPS.includes(x))].filter((x, i, a) => a.indexOf(x) === i && st.shopping.some((b) => b.shop === x));
   const total = st.shopping.filter((b) => !b.deleted_at && !b.bought).length;
   return (
@@ -29,7 +29,7 @@ export default function Shopping() {
             {open.map((b) => <ShopRow key={b.id} b={b} bg={tone.bg} onTick={() => stay.add(b.id)} />)}
             {open.length === 0 ? <Text style={{ fontFamily: F.medium, fontSize: 15, color: C.sub, paddingVertical: 6 }}>All bought. Tap + to add more.</Text> : null}
             <Fold label="Bought" count={done.length}>{done.map((b) => <ShopRow key={b.id} b={b} bg={tone.bg} />)}</Fold>
-            <Fold label="Deleted" count={del.length} icon={ICON.trash}>
+            <Fold label="Cleared" count={del.length} icon={ICON.clear}>
               {del.map((b) => (
                 <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
                   <Text style={{ flex: 1, fontFamily: F.medium, fontSize: 15, color: C.muted }}>{b.name}</Text>

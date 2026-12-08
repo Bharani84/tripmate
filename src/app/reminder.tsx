@@ -143,9 +143,9 @@ export default function ReminderForm() {
     router.back();
   };
   const delCopies = () => (mine ? group : group.filter((r) => r.for_user === st.me));
-  const del = () => { if (!editing) return; const g = delCopies(); g.forEach((r) => st.deleteReminder(r.id, true)); toast('Deleted: ' + editing.title, () => g.forEach((r) => st.deleteReminder(r.id, false))); router.back(); };
+  const del = () => { if (!editing) return; const g = delCopies(); g.forEach((r) => st.deleteReminder(r.id, true)); toast('Cleared: ' + editing.title, () => g.forEach((r) => st.deleteReminder(r.id, false))); router.back(); };
   // A repeating reminder: remove just the day it was opened from.
-  const delDay = () => { if (!editing || !shownDay) return; const g = delCopies(), day = shownDay; g.forEach((r) => st.logAction(r.id, day, null, 'deleted')); toast('Deleted for this day: ' + editing.title, () => g.forEach((r) => st.logAction(r.id, day, null, 'undone'))); router.back(); };
+  const delDay = () => { if (!editing || !shownDay) return; const g = delCopies(), day = shownDay; g.forEach((r) => st.logAction(r.id, day, null, 'deleted')); toast('Cleared for this day: ' + editing.title, () => g.forEach((r) => st.logAction(r.id, day, null, 'undone'))); router.back(); };
   const [askDel, setAskDel] = useState(false);
 
   const BG = '#F2F4F5';
@@ -259,11 +259,11 @@ export default function ReminderForm() {
           <View style={{ marginTop: 22, gap: 10 }}>
             {repeats && askDel ? (
               <>
-                <Button label="Delete this day only" kind="danger" onPress={delDay} />
-                <Button label="Delete all days" kind="danger" onPress={del} />
+                <Button label="Clear this day only" kind="danger" onPress={delDay} />
+                <Button label="Clear all days" kind="danger" onPress={del} />
                 <Button label="Keep it" kind="outline" onPress={() => setAskDel(false)} />
               </>
-            ) : <Button label="Delete reminder" kind="danger" onPress={repeats ? () => setAskDel(true) : del} />}
+            ) : <Button label="Clear reminder" kind="danger" onPress={repeats ? () => setAskDel(true) : del} />}
           </View>
         ) : null}
       </ScrollView>

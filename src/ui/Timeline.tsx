@@ -84,10 +84,10 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const r = t[0].reminder;
     if (isRepeating(r)) {
       t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'deleted'));
-      toast('Deleted for this day: ' + r.title, () => t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'undone')));
+      toast('Cleared for this day: ' + r.title, () => t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'undone')));
     } else {
       t.forEach((o) => st.deleteReminder(o.reminder.id, true));
-      toast('Deleted: ' + r.title, () => t.forEach((o) => st.deleteReminder(o.reminder.id, false)));
+      toast('Cleared: ' + r.title, () => t.forEach((o) => st.deleteReminder(o.reminder.id, false)));
     }
   };
 
@@ -103,7 +103,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const span = r.time_mode === 'between' && !r.all_day && r.at_time && r.end_time
       ? (isMultiDay(r) && r.repeat === 'never' ? `${r.start_date === o.date ? '' : shortDate(r.start_date).slice(5) + ', '}${tight(r.at_time)} to ${r.end_date === o.date ? '' : shortDate(r.end_date!).slice(5) + ', '}${tight(r.end_time)}` : isMultiDay(r) ? `${tight(r.at_time)} to ${tight(r.end_time)}, ${windowDays(r)} later` : `${tight(r.at_time)} to ${tight(r.end_time)}${isOvernight(r) ? ' next day' : ''}`) + `${r.every_min ? `, every ${everyLabel(r.every_min)}` : ''}` : '';
     return (
-      <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
+      <SwipeRow key={groupKey(o)} bg={bg} onClear={() => removeGroup(g)}>
         <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: 46 }}>
           <Text style={{ width: 70, textAlign: 'right', paddingTop: 12, fontFamily: F.semibold, fontSize: 14, color: tc }}>{inf.label}</Text>
           <View style={{ width: 44, alignItems: 'center' }}>
@@ -143,7 +143,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
       {showFolds ? (
         <>
           <Fold label="Done" count={doneG.length}>{doneG.map((g, i) => row(g, i, doneG, true))}</Fold>
-          <Fold label="Deleted" count={del.length} icon={ICON.trash}>
+          <Fold label="Cleared" count={del.length} icon={ICON.clear}>
             {del.map((o) => (
               <View key={key(o)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingLeft: 12 }}>
                 <Text style={{ flex: 1, fontFamily: F.medium, fontSize: 15, color: C.muted }}>{o.reminder.title}</Text>
