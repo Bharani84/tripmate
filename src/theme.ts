@@ -2,6 +2,7 @@
 export const C = {
   accent: '#0E7F86',
   soft: '#E7F2F3',
+  head: '#EEF6F6', // light teal band behind card headers
   border: '#ABD2D5',
   ink: '#0A5F64',
   bg: '#F8F6F2',

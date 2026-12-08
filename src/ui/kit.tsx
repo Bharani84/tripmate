@@ -20,7 +20,7 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 export function AddIcon({ onPress, label }: { onPress: () => void; label: string }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
-      style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
       <Icon d={ICON.plus} size={16} color={C.accent} width={3} />
     </Pressable>
   );
@@ -164,7 +164,7 @@ export function Avatar({ name, color, size = 32 }: { name: string; color: string
 
 const s = StyleSheet.create({
   card: { borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingBottom: 4 },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderBottomWidth: 1, borderBottomColor: C.divider },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, marginHorizontal: -16, paddingHorizontal: 16, marginBottom: 2, backgroundColor: C.head, borderTopLeftRadius: 19, borderTopRightRadius: 19, borderBottomWidth: 1, borderBottomColor: '#DCEBEC' },
   pill: { height: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: C.pill, justifyContent: 'center' },
   pillText: { fontFamily: F.heavy, fontSize: 12, color: C.accent },
   swipeBg: { position: 'absolute', top: 0, right: 0, bottom: 0, width: REVEAL + 40, paddingLeft: 40, backgroundColor: C.danger, flexDirection: 'row', justifyContent: 'flex-end' },
