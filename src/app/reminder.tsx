@@ -1,5 +1,5 @@
-// New / edit reminder, laid out like the iPhone alarm screen.
-import { useMemo, useState } from 'react';
+// New / edit reminder, laid out like the iPhone Reminders / Calendar add screen.
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { C, F, ICON } from '../theme';
 
 type AP = 'AM' | 'PM';
 const ALERTS: [number, string][] = [[0, 'At time'], [5, '5 min before'], [15, '15 min before'], [30, '30 min before'], [60, '1 hour before'], [1440, '1 day before']];
-const EVERY: [number, string][] = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 h'], [120, '2 h'], [180, '3 h']];
+const EVERY: [number, string][] = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']];
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -59,7 +59,7 @@ export default function ReminderForm() {
     days: editing?.repeat === 'weekdays' ? editing.repeat_days : [] as number[],
     rep: (editing?.repeat === 'monthly' || editing?.repeat === 'yearly' ? editing.repeat : '') as '' | 'monthly' | 'yearly',
     alerts: editing?.alerts_min ?? [5, 60], location: editing?.location ?? '', notes: editing?.notes ?? '',
-    open: null as null | 'date' | 'time' | 'time2' | 'alert' | 'more' | 'repeat',
+    open: null as null | 'date' | 'time' | 'time2' | 'alert' | 'more' | 'repeat' | 'every',
     custom: false,
   }));
   const u = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
@@ -114,113 +114,118 @@ export default function ReminderForm() {
   };
   const del = () => { if (!editing) return; const g = mine ? group : group.filter((r) => r.for_user === st.me); g.forEach((r) => st.deleteReminder(r.id, true)); toast('Deleted: ' + editing.title, () => g.forEach((r) => st.deleteReminder(r.id, false))); router.back(); };
 
-  const row = (name: string, value: string, onPress: () => void, open: boolean, first = false) => (
-    <Pressable onPress={onPress} accessibilityState={{ expanded: open }} style={[s.row, !first && s.rowTop]}>
-      <Text style={[s.rowLabel, { flex: 1 }]}>{name}</Text>
-      <View style={[s.valuePill, { backgroundColor: open ? C.soft : '#F4F1EC' }]}><Text style={s.valueText}>{value}</Text></View>
+  const BG = '#F2F4F5';
+  const tile = (d: string, bg: string) => <View style={[s.tile, { backgroundColor: bg }]}><Icon d={d} size={17} color="#FFFFFF" width={2.2} /></View>;
+  // One grouped row: coloured icon, label with a small value under it, and something on the right.
+  const line = (o: { icon?: [string, string]; name: string; sub?: string; subMuted?: boolean; right?: React.ReactNode; onPress?: () => void; open?: boolean; first?: boolean; indent?: boolean }) => (
+    <Pressable onPress={o.onPress} disabled={!o.onPress} accessibilityRole={o.onPress ? 'button' : undefined} accessibilityState={o.onPress ? { expanded: !!o.open } : undefined}
+      style={[s.row, !o.first && s.rowTop, o.indent && { paddingLeft: 58 }]}>
+      {o.icon ? tile(o.icon[0], o.icon[1]) : null}
+      <View style={{ flex: 1 }}>
+        <Text style={s.rowLabel}>{o.name}</Text>
+        {o.sub ? <Text style={{ fontFamily: F.medium, fontSize: 13, marginTop: 1, color: o.subMuted ? C.muted : C.accent }}>{o.sub}</Text> : null}
+      </View>
+      {o.right}
     </Pressable>
   );
+  const pill = (t: string, on = false) => <View style={[s.pill, on && { backgroundColor: '#DCEEEE' }]}><Text style={[s.pillText, on && { color: C.accent }]}>{t}</Text></View>;
+  const value = (t: string) => <Text style={{ fontFamily: F.medium, fontSize: 15, color: C.muted, maxWidth: 210 }} numberOfLines={1}>{t}  ⌃⌄</Text>;
+  const head2 = (t: string) => <Text style={s.h}>{t}</Text>;
+  const between = f.mode === 'between';
+  const timeOn = !f.allDay;
+  const setTime = () => u(timeOn ? { allDay: true, open: null } : { allDay: false, open: 'time' });
+  const setUntil = () => u(between ? { mode: 'once', open: null } : { mode: 'between', open: 'time2', ...plusHour(f.h, f.m, f.ap) });
+  const alertText = f.alerts.length ? ALERTS.filter(([n]) => f.alerts.includes(n)).map(([, l]) => l).join(', ') : 'None';
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F4F1EC' }}>
+    <View style={{ flex: 1, backgroundColor: BG }}>
       <View style={[s.head, { paddingTop: insets.top + 10 }]}>
         <Pressable onPress={() => router.back()} accessibilityLabel="Cancel" style={s.round}><Text style={{ fontSize: 18, fontFamily: F.bold, color: C.text }}>✕</Text></Pressable>
-        <Text style={{ fontFamily: F.bold, fontSize: 20, color: C.text }}>{editing ? 'Edit reminder' : 'New reminder'}</Text>
-        <Pressable onPress={save} disabled={!canSave} accessibilityLabel="Save" style={[s.round, { backgroundColor: canSave ? C.accent : '#9FC9CC' }]}><Icon d={ICON.check} color="#FFFFFF" width={3} /></Pressable>
+        <Text style={{ fontFamily: F.bold, fontSize: 17, color: C.text }}>{editing ? 'Edit reminder' : 'New reminder'}</Text>
+        <Pressable onPress={save} disabled={!canSave} accessibilityLabel="Save" style={[s.round, { backgroundColor: canSave ? C.accent : '#A9CFD1' }]}><Icon d={ICON.check} color="#FFFFFF" width={3} /></Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         <View style={s.card}>
-          {row('Date', dateText, () => tog('date'), f.open === 'date', true)}
+          <TextInput value={f.title} onChangeText={(v) => u({ title: v })} placeholder="Title" placeholderTextColor="#B4BBC1" autoFocus={!editing}
+            style={{ outlineWidth: 0, fontFamily: F.bold, fontSize: 24, color: C.text, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 }} />
+          <TextInput value={f.notes} onChangeText={(v) => u({ notes: v })} placeholder="Notes" placeholderTextColor="#B4BBC1" multiline
+            style={{ outlineWidth: 0, fontFamily: F.medium, fontSize: 16, color: C.text, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16, minHeight: 44 }} />
+        </View>
+
+        {head2('When')}
+        <View style={s.card}>
+          {line({ first: true, icon: [ICON.month, '#3E5C8A'], name: 'Date', sub: f.date === today ? 'Today' : undefined, onPress: () => tog('date'), open: f.open === 'date', right: pill(`${WD[d.getDay()]}, ${MS[d.getMonth()]} ${d.getDate()}`, f.open === 'date') })}
           {f.open === 'date' ? <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Calendar month={f.month} selected={f.date} noPast onPick={(k) => u({ date: k, open: null })} onMonth={(mo) => u({ month: mo })} /></View> : null}
+          {line({ icon: [ICON.clock, C.accent], name: between ? 'From' : 'Time', sub: timeOn ? label(f.h, f.m, f.ap) : 'All day', subMuted: !timeOn,
+            onPress: timeOn ? () => tog('time') : setTime, open: f.open === 'time', right: <Switch on={timeOn} label="Time" onPress={setTime} /> })}
+          {timeOn && f.open === 'time' ? <TimeWheels h={f.h} m={f.m} ap={f.ap} onChange={moveFrom} /> : null}
+          {timeOn ? line({ icon: [ICON.until, '#5B4FBB'], name: 'Until', sub: between ? `${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}` : 'Off, rings once', subMuted: !between,
+            onPress: between ? () => tog('time2') : setUntil, open: f.open === 'time2', right: <Switch on={between} label="Until" onPress={setUntil} /> }) : null}
+          {timeOn && between && f.open === 'time2' ? <TimeWheels h={f.h2} m={f.m2} ap={f.ap2} onChange={(h2, m2, ap2) => u({ h2, m2, ap2 })} /> : null}
+          {timeOn && between ? line({ indent: true, name: 'Every', onPress: () => tog('every'), open: f.open === 'every', right: pill(everyText, true) }) : null}
+          {timeOn && between && f.open === 'every' ? <SingleWheel label="Every" values={EVERY.map(([n]) => n)} value={f.every} format={(n) => EVERY.find(([x]) => x === n)![1]} onChange={(n) => u({ every: n })} /> : null}
         </View>
+        {timeOn && between ? (
+          <Text style={[s.note, bad && { color: C.sunday }]}>
+            {bad ? 'Start and end can’t be the same time' : `Rings ${Math.floor(win / f.every) + 1} times, ${label(f.h, f.m, f.ap)} to ${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}`}
+          </Text>
+        ) : null}
 
-        <View style={s.card}>
-          <View style={s.row}><Text style={s.rowLabel}>Title</Text><TextInput value={f.title} onChangeText={(v) => u({ title: v })} placeholder="What to remind?" placeholderTextColor={C.muted} style={s.input} autoFocus={!editing} /></View>
-          {others.length > 1 ? <View style={[s.rowTop, { padding: 16, paddingTop: 10, gap: 8 }]}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.rowLabel}>For</Text><Text style={{ fontFamily: F.bold, color: C.accent }}>{f.who.length > 1 ? `${f.who.length} people` : st.personName(f.who[0])}</Text></View>
-            {(
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {others.map((p) => { const on = f.who.includes(p.id); return (
-                  <Pressable key={p.id} disabled={!mine} onPress={() => { u({ who: on ? (f.who.length > 1 ? f.who.filter((w) => w !== p.id) : f.who) : f.who.concat(p.id) }); }} accessibilityState={{ selected: on }}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 4, paddingRight: 12, borderRadius: 999, borderWidth: 2, borderColor: on ? C.accent : C.line, backgroundColor: on ? C.soft : C.card }}>
-                    {on ? <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: p.color, alignItems: 'center', justifyContent: 'center' }}><Icon d={ICON.check} size={14} color="#FFFFFF" width={3} /></View> : <Avatar name={p.name} color={p.color} size={28} />}
-                    <Text style={{ fontFamily: F.bold, color: C.text }}>{p.name}</Text>
-                  </Pressable>); })}
-              </View>
-            )}
-          </View> : null}
-        </View>
-
-        <View style={s.card}>
-          <View style={s.row}><Text style={[s.rowLabel, { flex: 1 }]}>All-day</Text><Switch on={f.allDay} label="All-day" onPress={() => u({ allDay: !f.allDay, open: null })} /></View>
-          {f.allDay ? null : (
-            <>
-              <View style={[s.row, s.rowTop]}>
-                <Text style={[s.rowLabel, { flex: 1 }]}>Time</Text>
-                <View style={{ flexDirection: 'row', backgroundColor: C.pill, borderRadius: 10, padding: 3 }}>
-                  {([['once', 'At a time'], ['between', 'Between']] as const).map(([k, l]) => (
-                    <Pressable key={k} onPress={() => u(k === 'between' && f.mode !== 'between' ? { mode: k, open: null, ...plusHour(f.h, f.m, f.ap) } : { mode: k, open: null })} accessibilityState={{ selected: f.mode === k }} style={{ height: 32, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: f.mode === k ? C.card : 'transparent' }}>
-                      <Text style={{ fontFamily: F.bold, fontSize: 14, color: f.mode === k ? C.accent : C.sub }}>{l}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-              {f.mode === 'between' ? (
-                <View style={[s.rowTop, { padding: 16, paddingTop: 10, gap: 8 }]}>
-                  <Text style={[s.rowLabel, { fontSize: 14, color: C.sub }]}>Every</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{EVERY.map(([n, l]) => <Chip key={n} label={l} on={f.every === n} onPress={() => u({ every: n })} style={{ height: 36 }} />)}</View>
-                </View>
-              ) : null}
-              {row(f.mode === 'between' ? 'From' : 'At', label(f.h, f.m, f.ap), () => tog('time'), f.open === 'time')}
-              {f.open === 'time' ? <TimeWheels h={f.h} m={f.m} ap={f.ap} onChange={moveFrom} /> : null}
-              {f.mode === 'between' ? (
-                <>
-                  {row('To', label(f.h2, f.m2, f.ap2), () => tog('time2'), f.open === 'time2')}
-                  {f.open === 'time2' ? <TimeWheels h={f.h2} m={f.m2} ap={f.ap2} onChange={(h2, m2, ap2) => u({ h2, m2, ap2 })} /> : null}
-                  <Text style={{ paddingHorizontal: 16, paddingBottom: 12, fontFamily: F.bold, fontSize: 13, color: bad ? C.sunday : C.accent }}>
-                    {bad ? 'Start and end can’t be the same time' : `Every ${everyText} · ${Math.floor(win / f.every) + 1} reminders, ${label(f.h, f.m, f.ap)} to ${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}`}
-                  </Text>
-                </>
-              ) : null}
-            </>
-          )}
-        </View>
-
-        <View style={s.card}>
-          {row('Repeat', repText, () => tog('repeat'), f.open === 'repeat', true)}
+        <View style={[s.card, { marginTop: 12 }]}>
+          {line({ first: true, icon: [ICON.repeat, '#C7771A'], name: 'Repeat', onPress: () => tog('repeat'), open: f.open === 'repeat', right: value(repText) })}
           {f.open === 'repeat' ? <SingleWheel label="Repeat" values={REP_OPTS.map(([k]) => k)} value={repOpt} format={(k) => REP_OPTS.find(([x]) => x === k)![1]} onChange={pickRep} /> : null}
           {repOpt === 'custom' ? (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.divider }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#EEF0F1' }}>
               {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => { const on = f.days.includes(i); return (
                 <Pressable key={i} accessibilityLabel={'Every ' + WD[i]} accessibilityState={{ selected: on }} onPress={() => u({ days: on ? f.days.filter((x) => x !== i) : f.days.concat(i) })}
-                  style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: on ? C.accent : C.pill, alignItems: 'center', justifyContent: 'center' }}>
+                  style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: on ? C.accent : '#EEF2F3', alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontFamily: F.bold, color: on ? '#FFFFFF' : C.text }}>{l}</Text>
                 </Pressable>); })}
             </View>
           ) : null}
         </View>
 
+        {others.length > 1 ? (
+          <>
+            {head2('For')}
+            <View style={[s.card, { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 14 }]}>
+              {others.map((p) => { const on = f.who.includes(p.id); return (
+                <Pressable key={p.id} disabled={!mine} onPress={() => { u({ who: on ? (f.who.length > 1 ? f.who.filter((w) => w !== p.id) : f.who) : f.who.concat(p.id) }); }} accessibilityState={{ selected: on }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingLeft: 4, paddingRight: 12, borderRadius: 999, borderWidth: 2, borderColor: on ? C.accent : '#E6E9EB', backgroundColor: on ? '#EEF6F6' : C.card }}>
+                  {on ? <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: p.color, alignItems: 'center', justifyContent: 'center' }}><Icon d={ICON.check} size={14} color="#FFFFFF" width={3} /></View> : <Avatar name={p.name} color={p.color} size={28} />}
+                  <Text style={{ fontFamily: F.semibold, color: C.text }}>{p.name}</Text>
+                </Pressable>); })}
+            </View>
+          </>
+        ) : null}
+
+        {head2('Options')}
         <View style={s.card}>
-          {row('Alert', f.alerts.length ? ALERTS.filter(([n]) => f.alerts.includes(n)).map(([, l]) => l).join(', ') : 'None', () => tog('alert'), f.open === 'alert', true)}
+          {line({ first: true, icon: [ICON.rem, '#D14B4B'], name: 'Alert', onPress: () => tog('alert'), open: f.open === 'alert', right: value(alertText) })}
           {f.open === 'alert' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 16, paddingTop: 4 }}>{ALERTS.map(([n, l]) => <Chip key={n} label={l} on={f.alerts.includes(n)} onPress={() => u({ alerts: f.alerts.includes(n) ? f.alerts.filter((x) => x !== n) : f.alerts.concat(n) })} style={{ height: 36 }} />)}</View> : null}
-          <View style={[s.row, s.rowTop]}><Text style={s.rowLabel}>Location</Text><TextInput value={f.location} onChangeText={(v) => u({ location: v })} placeholder="Optional" placeholderTextColor={C.muted} style={s.input} /></View>
-          <View style={[s.rowTop, { padding: 16, gap: 6 }]}><Text style={s.rowLabel}>Notes</Text><TextInput value={f.notes} onChangeText={(v) => u({ notes: v })} placeholder="Add a note" placeholderTextColor={C.muted} multiline style={[s.input, { textAlign: 'left', minHeight: 60 }]} /></View>
+          <View style={[s.row, s.rowTop]}>
+            {tile(ICON.pin, '#3F8A2E')}
+            <TextInput value={f.location} onChangeText={(v) => u({ location: v })} placeholder="Location" placeholderTextColor="#B4BBC1" style={[s.input, { textAlign: 'left', fontFamily: F.medium }]} />
+          </View>
         </View>
 
-        {editing ? <Button label="Delete reminder" kind="danger" onPress={del} /> : null}
+        {editing ? <View style={{ marginTop: 22 }}><Button label="Delete reminder" kind="danger" onPress={del} /></View> : null}
       </ScrollView>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 10 },
-  round: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#E9E4DC', alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 22, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 16 },
-  rowTop: { borderTopWidth: 1, borderTopColor: '#F1EAE0' },
-  rowLabel: { fontFamily: F.semibold, fontSize: 16, color: C.text },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 14 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: 22, backgroundColor: C.card, overflow: 'hidden' },
+  h: { fontFamily: F.semibold, fontSize: 14, color: '#7A848D', marginTop: 20, marginBottom: 8, marginLeft: 16 },
+  note: { fontFamily: F.medium, fontSize: 13, color: '#7A848D', marginTop: 8, marginLeft: 16 },
+  tile: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16, paddingVertical: 6 },
+  rowTop: { borderTopWidth: 1, borderTopColor: '#EEF0F1' },
+  rowLabel: { fontFamily: F.medium, fontSize: 16, color: C.text },
   input: { flex: 1, minWidth: 0, outlineWidth: 0, textAlign: 'right', fontFamily: F.semibold, fontSize: 16, color: C.text, paddingVertical: 8 },
-  valuePill: { height: 36, paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center' },
-  valueText: { fontFamily: F.bold, fontSize: 15, color: C.accent },
+  pill: { height: 36, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center', backgroundColor: '#EEF2F3' },
+  pillText: { fontFamily: F.semibold, fontSize: 15, color: C.text },
 });

@@ -31,8 +31,8 @@ export function Wheel<V extends string | number>({ values, value, onChange, form
 
 export function TimeWheels({ h, m, ap, onChange }: { h: number; m: number; ap: 'AM' | 'PM'; onChange: (h: number, m: number, ap: 'AM' | 'PM') => void }) {
   return (
-    <View style={{ height: H * 5, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, borderTopWidth: 1, borderTopColor: '#F1EAE0' }}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, top: H * 2, height: H, borderRadius: 10, backgroundColor: C.pill }} />
+    <View style={{ height: H * 5, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, borderTopWidth: 1, borderTopColor: '#EEF0F1' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, top: H * 2, height: H, borderRadius: 10, backgroundColor: '#F1F4F5' }} />
       <Wheel label="Hour" values={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]} value={h} onChange={(v) => onChange(v, m, ap)} />
       <Wheel label="Minute" values={Array.from({ length: 60 }, (_, i) => i)} value={m} format={(v) => String(v).padStart(2, '0')} onChange={(v) => onChange(h, v, ap)} />
       <Wheel label="AM or PM" values={['AM', 'PM'] as ('AM' | 'PM')[]} value={ap} onChange={(v) => onChange(h, m, v)} />
@@ -43,8 +43,8 @@ export function TimeWheels({ h, m, ap, onChange }: { h: number; m: number; ap: '
 /** One wheel in the same band style as the time picker. */
 export function SingleWheel<V extends string | number>(p: { values: V[]; value: V; onChange: (v: V) => void; format?: (v: V) => string; label: string }) {
   return (
-    <View style={{ height: H * 5, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: '#F1EAE0' }}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, top: H * 2, height: H, borderRadius: 10, backgroundColor: C.pill }} />
+    <View style={{ height: H * 5, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: '#EEF0F1' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, top: H * 2, height: H, borderRadius: 10, backgroundColor: '#F1F4F5' }} />
       <Wheel {...p} width={240} />
     </View>
   );

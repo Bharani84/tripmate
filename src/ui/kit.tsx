@@ -148,7 +148,7 @@ export function Button({ label, onPress, kind = 'solid', style, disabled }: { la
 export function Switch({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
   return (
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress}
-      style={{ width: 52, height: 32, borderRadius: 999, padding: 3, backgroundColor: on ? C.accent : '#D9D4CB', alignItems: on ? 'flex-end' : 'flex-start' }}>
+      style={{ width: 52, height: 32, borderRadius: 999, padding: 3, backgroundColor: on ? C.accent : '#E2E5E7', alignItems: on ? 'flex-end' : 'flex-start' }}>
       <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF' }} />
     </Pressable>
   );
