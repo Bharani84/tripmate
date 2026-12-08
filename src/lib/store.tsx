@@ -14,6 +14,7 @@ export type ReminderInput = Omit<Reminder, 'id' | 'for_user' | 'created_by' | 's
 
 interface State {
   me: string | null;
+  myName: string; // my own name as my family sees it ('' until I set it)
   people: Profile[];
   circles: Circle[];
   reminders: (Reminder & { location?: string | null; notes?: string | null })[];
@@ -24,7 +25,7 @@ interface State {
 }
 
 const EXPIRED = 'Your sign-in expired. Please sign in again.';
-const empty: State = { me: null, people: [], circles: [], reminders: [], log: [], shopping: [], trust: {}, ready: false };
+const empty: State = { me: null, myName: '', people: [], circles: [], reminders: [], log: [], shopping: [], trust: {}, ready: false };
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const nowIso = () => new Date().toISOString();
 
@@ -34,7 +35,7 @@ function demoState(): State {
   const base = { all_day: false, time_mode: 'once' as const, end_time: null, every_min: null, repeat: 'never' as const, repeat_days: [], alerts_min: [5, 60], deleted_at: null, status: 'accepted' as const };
   const r = (id: string, title: string, who: string, date: string, at: string, by = 'me', extra = {}) => ({ ...base, id, title, for_user: who, created_by: by, start_date: date, at_time: at, ...extra });
   return {
-    me: 'me', ready: true,
+    me: 'me', myName: 'Bharani', ready: true,
     people: [
       { id: 'me', name: 'You', color: PEOPLE_COLORS[0] },
       { id: 'lak', name: 'Lakshmi', color: PEOPLE_COLORS[1] },
@@ -128,7 +129,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const people = (p.data ?? []).map((x, i) => ({ ...x, name: x.id === me ? 'You' : x.name || 'New member', color: x.color || PEOPLE_COLORS[i % PEOPLE_COLORS.length] }));
     people.sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : a.name.localeCompare(b.name)));
     setSt({
-      me, ready: true, people, circles: circles ?? [],
+      me, myName: (p.data ?? []).find((x) => x.id === me)?.name ?? '', ready: true, people, circles: circles ?? [],
       reminders: (r.data ?? []).map((x) => ({ ...x, at_time: x.at_time?.slice(0, 5) ?? null, end_time: x.end_time?.slice(0, 5) ?? null })),
       log: (l.data ?? []).map((x) => ({ ...x, fire_time: x.fire_time?.slice(0, 5) ?? null })),
       shopping: s.data ?? [],
@@ -197,7 +198,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     signOut: async () => { if (supabase) { await supabase.auth.signOut(); setSt({ ...empty, ready: true }); } },
     setMyName: async (name) => {
       if (!(await fresh())) return EXPIRED as never;
-      patch((s) => ({ people: s.people.map((p) => (p.id === s.me ? { ...p, name: 'You' } : p)) }));
+      patch({ myName: name.trim() });
       if (supabase && st.me) await supabase.from('profiles').update({ name: name.trim() }).eq('id', st.me);
     },
 

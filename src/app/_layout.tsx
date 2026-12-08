@@ -5,6 +5,7 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_7
 import { StoreProvider, useStore } from '../lib/store';
 import { ToastProvider } from '../ui/Toast';
 import { SignIn } from '../ui/SignIn';
+import { NameStep } from '../ui/NameStep';
 import { Platform } from 'react-native';
 import { C } from '../theme';
 
@@ -29,6 +30,7 @@ function Gate() {
   }, [st.ready, st.me]);
   if (!st.ready) return null;
   if (!st.demo && !st.session) return <SignIn />;
+  if (!st.demo && st.me && !st.myName.trim()) return <NameStep />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
       <Stack.Screen name="(tabs)" />

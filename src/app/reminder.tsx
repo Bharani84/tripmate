@@ -82,9 +82,11 @@ export default function ReminderForm() {
       every_min: !f.allDay && f.mode === 'between' ? f.every : null, repeat, repeat_days: repeat === 'weekdays' ? f.days : [],
       alerts_min: f.alerts, location: f.location.trim() || null, notes: f.notes.trim() || null,
     };
-    const e = editing ? await st.updateReminder(editing.id, input) : await st.createReminder(input, f.who);
+    // Editing: update this one, and make a copy for anyone newly added.
+    const extra = editing ? f.who.filter((w) => w !== editing.for_user) : [];
+    const e = editing ? (await st.updateReminder(editing.id, input)) ?? (extra.length ? await st.createReminder(input, extra) : null) : await st.createReminder(input, f.who);
     if (e) { toast('Could not save: ' + e); return; }
-    toast(editing ? 'Reminder updated: ' + input.title : f.who.length > 1 ? `${f.who.length} reminders set: ${input.title}` : 'Reminder set: ' + input.title);
+    toast(editing ? (extra.length ? `Updated, and sent to ${extra.length} more` : 'Reminder updated: ' + input.title) : f.who.length > 1 ? `${f.who.length} reminders set: ${input.title}` : 'Reminder set: ' + input.title);
     router.back();
   };
   const del = () => { if (!editing) return; st.deleteReminder(editing.id, true); toast('Deleted: ' + editing.title, () => st.deleteReminder(editing.id, false)); router.back(); };
@@ -113,10 +115,10 @@ export default function ReminderForm() {
           <View style={s.row}><Text style={s.rowLabel}>Title</Text><TextInput value={f.title} onChangeText={(v) => u({ title: v })} placeholder="What to remind?" placeholderTextColor={C.muted} style={s.input} autoFocus={!editing} /></View>
           {others.length > 1 ? <View style={[s.rowTop, { padding: 16, paddingTop: 10, gap: 8 }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.rowLabel}>For</Text><Text style={{ fontFamily: F.bold, color: C.accent }}>{f.who.length > 1 ? `${f.who.length} people` : st.personName(f.who[0])}</Text></View>
-            {editing ? null : (
+            {(
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {others.map((p) => { const on = f.who.includes(p.id); return (
-                  <Pressable key={p.id} onPress={() => u({ who: on ? (f.who.length > 1 ? f.who.filter((w) => w !== p.id) : f.who) : f.who.concat(p.id) })} accessibilityState={{ selected: on }}
+                  <Pressable key={p.id} onPress={() => { if (editing && p.id === editing.for_user) return; u({ who: on ? (f.who.length > 1 ? f.who.filter((w) => w !== p.id) : f.who) : f.who.concat(p.id) }); }} accessibilityState={{ selected: on }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 4, paddingRight: 12, borderRadius: 999, borderWidth: 2, borderColor: on ? C.accent : C.line, backgroundColor: on ? C.soft : C.card }}>
                     {on ? <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: p.color, alignItems: 'center', justifyContent: 'center' }}><Icon d={ICON.check} size={14} color="#FFFFFF" width={3} /></View> : <Avatar name={p.name} color={p.color} size={28} />}
                     <Text style={{ fontFamily: F.bold, color: C.text }}>{p.name}</Text>
