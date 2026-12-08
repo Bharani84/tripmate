@@ -35,11 +35,15 @@ export default function ReminderForm() {
   const params = useLocalSearchParams<{ id?: string; date?: string }>();
   const today = dateKey(new Date());
   const editing = params.id ? st.reminders.find((r) => r.id === params.id) : undefined;
+  // The same reminder sent to several people is one copy per person: edit them together.
+  const same = (a: typeof editing, b: typeof editing) => !!a && !!b && a.created_by === b.created_by && a.title === b.title && a.start_date === b.start_date && a.all_day === b.all_day
+    && a.at_time === b.at_time && a.end_time === b.end_time && a.every_min === b.every_min && a.repeat === b.repeat && a.repeat_days.join() === b.repeat_days.join();
+  const [group] = useState(() => (editing ? st.reminders.filter((r) => !r.deleted_at && same(r, editing)) : []));
   const start = editing?.start_date ?? (params.date && params.date >= today ? params.date : today);
   const [t1] = useState(() => split(editing?.at_time ?? null, [9, 0, 'AM']));
   const [t2] = useState(() => split(editing?.end_time ?? null, [10, 0, 'AM']));
   const [f, setF] = useState(() => ({
-    title: editing?.title ?? '', who: editing ? [editing.for_user] : [st.me!], date: start, month: start.slice(0, 7),
+    title: editing?.title ?? '', who: editing ? group.map((r) => r.for_user) : [st.me!], date: start, month: start.slice(0, 7),
     allDay: editing?.all_day ?? false, mode: editing?.time_mode ?? 'once', every: editing?.every_min ?? 60,
     h: t1[0], m: t1[1], ap: t1[2], h2: t2[0], m2: t2[1], ap2: t2[2],
     days: editing?.repeat === 'weekdays' ? editing.repeat_days : [] as number[],
@@ -83,13 +87,21 @@ export default function ReminderForm() {
       alerts_min: f.alerts, location: f.location.trim() || null, notes: f.notes.trim() || null,
     };
     // Editing: update this one, and make a copy for anyone newly added.
-    const extra = editing ? f.who.filter((w) => w !== editing.for_user) : [];
-    const e = editing ? (await st.updateReminder(editing.id, input)) ?? (extra.length ? await st.createReminder(input, extra) : null) : await st.createReminder(input, f.who);
+    const had = group.map((r) => r.for_user);
+    const extra = editing ? f.who.filter((w) => !had.includes(w)) : [];
+    let e: string | null = null;
+    if (editing) {
+      for (const r of group) {
+        if (f.who.includes(r.for_user)) e = e ?? (await st.updateReminder(r.id, input));
+        else st.deleteReminder(r.id, true); // taken off this reminder
+      }
+      if (!e && extra.length) e = await st.createReminder(input, extra);
+    } else e = await st.createReminder(input, f.who);
     if (e) { toast('Could not save: ' + e); return; }
     toast(editing ? (extra.length ? `Updated, and sent to ${extra.length} more` : 'Reminder updated: ' + input.title) : f.who.length > 1 ? `${f.who.length} reminders set: ${input.title}` : 'Reminder set: ' + input.title);
     router.back();
   };
-  const del = () => { if (!editing) return; st.deleteReminder(editing.id, true); toast('Deleted: ' + editing.title, () => st.deleteReminder(editing.id, false)); router.back(); };
+  const del = () => { if (!editing) return; group.forEach((r) => st.deleteReminder(r.id, true)); toast('Deleted: ' + editing.title, () => group.forEach((r) => st.deleteReminder(r.id, false))); router.back(); };
 
   const row = (name: string, value: string, onPress: () => void, open: boolean, first = false) => (
     <Pressable onPress={onPress} accessibilityState={{ expanded: open }} style={[s.row, !first && s.rowTop]}>
@@ -118,7 +130,7 @@ export default function ReminderForm() {
             {(
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {others.map((p) => { const on = f.who.includes(p.id); return (
-                  <Pressable key={p.id} onPress={() => { if (editing && p.id === editing.for_user) return; u({ who: on ? (f.who.length > 1 ? f.who.filter((w) => w !== p.id) : f.who) : f.who.concat(p.id) }); }} accessibilityState={{ selected: on }}
+                  <Pressable key={p.id} onPress={() => { u({ who: on ? (f.who.length > 1 ? f.who.filter((w) => w !== p.id) : f.who) : f.who.concat(p.id) }); }} accessibilityState={{ selected: on }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 4, paddingRight: 12, borderRadius: 999, borderWidth: 2, borderColor: on ? C.accent : C.line, backgroundColor: on ? C.soft : C.card }}>
                     {on ? <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: p.color, alignItems: 'center', justifyContent: 'center' }}><Icon d={ICON.check} size={14} color="#FFFFFF" width={3} /></View> : <Avatar name={p.name} color={p.color} size={28} />}
                     <Text style={{ fontFamily: F.bold, color: C.text }}>{p.name}</Text>
