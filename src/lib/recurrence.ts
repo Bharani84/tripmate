@@ -56,12 +56,18 @@ export function timeLabel(t: string): string {
 }
 
 const dayDiff = (a: string, b: string) => Math.round((+parseDate(b) - +parseDate(a)) / 864e5);
-/** A one-off "Until" window that ends on a later date: it shows on every day it covers. */
+const addDay = (k: string, n: number) => { const d = parseDate(k); return dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+/**
+ * An "Until" window with its own end date: from start_date/at_time to end_date/end_time.
+ * With Repeat, every repeat gets a window of the same length. It shows on every day it covers.
+ */
 export const isMultiDay = (r: Reminder) => !r.all_day && r.time_mode === 'between' && !!r.at_time && !!r.end_time && !!r.end_date && r.end_date > r.start_date;
+/** Length of a multi-day window in minutes, and how many days after its start it still covers. */
+const spanOf = (r: Reminder) => { const len = dayDiff(r.start_date, r.end_date!) * 1440 + toMin(r.end_time!) - toMin(r.at_time!); return { len, days: Math.floor((toMin(r.at_time!) + len) / 1440) }; };
 const daysIn = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-export function occursOn(r: Reminder, date: string): boolean {
+/** Does a repeat (or the one-off) start on this day? */
+function startsOn(r: Reminder, date: string): boolean {
   if (r.deleted_at || date < r.start_date) return false;
-  if (isMultiDay(r)) return date <= r.end_date!;
   const d = parseDate(date), s = parseDate(r.start_date);
   switch (r.repeat) {
     // "Mon to Fri" started on a Saturday starts on the Monday.
@@ -73,6 +79,17 @@ export function occursOn(r: Reminder, date: string): boolean {
     default: return date === r.start_date;
   }
 }
+/** Days (counted back from `date`) on which a window that covers `date` started. */
+function startsCovering(r: Reminder, date: string): number[] {
+  const out: number[] = [];
+  for (let k = 0; k <= spanOf(r).days; k++) if (startsOn(r, addDay(date, -k))) out.push(k);
+  return out;
+}
+export function occursOn(r: Reminder, date: string): boolean {
+  // With Every, only days that have a ring (every 2 days skips the days between); without, every day it covers.
+  if (isMultiDay(r)) return !r.deleted_at && startsCovering(r, date).length > 0 && (!r.every_min || fireMins(r, date).length > 0);
+  return startsOn(r, date);
+}
 
 /** Every ring of the day, as HH:MM. All-day reminders have none. */
 /** A "between" window whose end is earlier than its start runs past midnight (e.g. 9 PM to 6 AM). */
@@ -81,12 +98,13 @@ export const isOvernight = (r: Reminder) => !isMultiDay(r) && !r.all_day && r.ti
 export function fireMins(r: Reminder, date?: string): number[] {
   if (r.all_day || !r.at_time) return [];
   if (isMultiDay(r) && date) {
-    // Count from the start; keep the rings that fall on this day.
-    const day = dayDiff(r.start_date, date), a = toMin(r.at_time), end = dayDiff(r.start_date, r.end_date!) * 1440 + toMin(r.end_time!);
-    if (!r.every_min) return day === 0 ? [a] : [];
-    const out: number[] = [];
-    for (let t = a; t <= end; t += r.every_min) if (t >= day * 1440 && t < (day + 1) * 1440) out.push(t - day * 1440);
-    return out;
+    // Count from each window's start; keep the rings that fall on this day.
+    const a = toMin(r.at_time), { len } = spanOf(r), out = new Set<number>();
+    for (const k of startsCovering(r, date)) {
+      if (!r.every_min) { if (k === 0) out.add(a); continue; }
+      for (let t = a; t <= a + len; t += r.every_min) if (t >= k * 1440 && t < (k + 1) * 1440) out.add(t - k * 1440);
+    }
+    return [...out].sort((x, y) => x - y);
   }
   if (r.time_mode === 'once' || !r.end_time || !r.every_min) return [toMin(r.at_time)];
   const a = toMin(r.at_time), b = toMin(r.end_time) + (isOvernight(r) ? 1440 : 0);
@@ -216,6 +234,8 @@ export function plannedAlerts(rems: Reminder[], log: LogEntry[], now: Date, me: 
   return out;
 }
 
+/** "30 min", "4 h", "2 days", "1 week" */
+export const everyLabel = (n: number) => n % 10080 === 0 ? `${n / 10080} week${n > 10080 ? 's' : ''}` : n % 1440 === 0 ? `${n / 1440} day${n > 1440 ? 's' : ''}` : n >= 60 && n % 60 === 0 ? `${n / 60} h` : `${n} min`;
 const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "Wed, Dec 10" */
@@ -243,9 +263,9 @@ export function windowText(r: Reminder): string {
 export function timeText(r: Reminder): string {
   if (r.all_day || !r.at_time) return 'All day';
   if (r.time_mode === 'between' && r.end_time) {
-    const win = isMultiDay(r) ? `${timeLabel(r.at_time)} to ${shortDate(r.end_date!)}, ${timeLabel(r.end_time)}` : `${timeLabel(r.at_time)} to ${timeLabel(r.end_time)}${isOvernight(r) ? ' next day' : ''}`;
+    const win = isMultiDay(r) ? (r.repeat === 'never' ? `${timeLabel(r.at_time)} to ${shortDate(r.end_date!)}, ${timeLabel(r.end_time)}` : `${timeLabel(r.at_time)} to ${timeLabel(r.end_time)}, ${dayDiff(r.start_date, r.end_date!)} day${dayDiff(r.start_date, r.end_date!) > 1 ? 's' : ''} later`) : `${timeLabel(r.at_time)} to ${timeLabel(r.end_time)}${isOvernight(r) ? ' next day' : ''}`;
     if (!r.every_min) return win;
-    return `${win}, every ${r.every_min >= 60 ? `${r.every_min / 60} h` : `${r.every_min} min`}`;
+    return `${win}, every ${everyLabel(r.every_min)}`;
   }
   return timeLabel(r.at_time);
 }

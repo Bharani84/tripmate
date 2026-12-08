@@ -10,6 +10,20 @@ import { PEOPLE_COLORS } from '../theme';
 export interface Profile { id: string; name: string; color: string }
 export interface ShopItem { id: string; circle_id: string; name: string; shop: string; bought: boolean; deleted_at: string | null }
 export interface Circle { id: string; name: string }
+// Columns added by later database updates. If the database hasn't been updated yet, save without them.
+const NEW_COLS = ['group_id', 'end_date'];
+const omit = <T extends object>(o: T, drop: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !drop.includes(k))) as T;
+async function withoutMissing(run: (drop: string[]) => PromiseLike<{ error: { message: string } | null }>) {
+  const drop: string[] = [];
+  let res = await run(drop);
+  while (res.error) {
+    const c = NEW_COLS.find((k) => !drop.includes(k) && res.error!.message.includes(k));
+    if (!c) break;
+    drop.push(c); res = await run(drop);
+  }
+  return res;
+}
+
 export type ReminderInput = Omit<Reminder, 'id' | 'for_user' | 'created_by' | 'status' | 'deleted_at'> & { location?: string | null; notes?: string | null };
 
 interface State {
@@ -161,7 +175,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [session, load]);
 
   // ----- actions -----
-  const err = (e: { message: string } | null) => (e ? e.message : null);
+  const err = (e: { message: string } | null) => (!e ? null : /every_min_check|between_check|end_date/.test(e.message) ? 'this needs the latest database update. Run the SQL file in Supabase, then try again.' : e.message);
   // Make sure we still have a live sign-in before writing. Phones pause background tabs, so the
   // login token can expire unnoticed. Refresh it; if that fails, go back to the sign-in screen.
   const fresh = async () => {
@@ -216,16 +230,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           status: (u === me || demoTrustsMe[u] ? 'accepted' : 'pending') as Reminder['status'] }))) }));
         return null;
       }
-      let { error } = await supabase.from('reminders').insert(forUsers.map((u) => ({ ...input, group_id, for_user: u, created_by: me })));
-      // Database not updated yet (migration 0004 not run): save without the group id.
-      if (error && /group_id/.test(error.message)) ({ error } = await supabase.from('reminders').insert(forUsers.map((u) => ({ ...input, group_id: undefined, for_user: u, created_by: me }))));
+      const { error } = await withoutMissing((drop) => supabase!.from('reminders').insert(forUsers.map((u) => omit({ ...input, group_id, for_user: u, created_by: me }, drop))));
       await load(); return err(error);
     },
     updateReminder: async (id, input) => {
       if (!(await fresh())) return EXPIRED as never;
       patch((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, ...input } : r)) }));
       if (!supabase) return null;
-      const { error } = await supabase.from('reminders').update(input).eq('id', id);
+      const { error } = await withoutMissing((drop) => supabase!.from('reminders').update(omit(input, drop)).eq('id', id));
       if (error) await load(); return err(error);
     },
     deleteReminder: async (id, deleted) => {

@@ -7,19 +7,31 @@ const H = 36;
 /** iPhone-alarm style rolling column. Scroll, or tap a value. With `loop`, it wraps round (12 comes after 1, 00 after 59). */
 export function Wheel<V extends string | number>({ values, value, onChange, format = String, label, width = 72, loop = false }: { values: V[]; value: V; onChange: (v: V) => void; format?: (v: V) => string; label: string; width?: number; loop?: boolean }) {
   const ref = useRef<ScrollViewInstance>(null);
-  const len = values.length, copies = loop ? (len < 20 ? 9 : 5) : 1, mid = Math.floor(copies / 2) * len;
+  const len = values.length, copies = loop ? (len < 20 ? 5 : 3) : 1, mid = Math.floor(copies / 2) * len;
   const rows = Array.from({ length: copies * len }, (_, i) => values[i % len]);
   const idx = Math.max(0, values.indexOf(value)), at = mid + idx;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => { ref.current?.scrollTo({ y: at * H, animated: false }); }, [at]);
+  // Scrolls we make ourselves also fire scroll events; ignore those so the wheel never fights itself.
+  const quietUntil = useRef(0), lastY = useRef(-1);
+  const jump = (y: number, animated: boolean) => {
+    if (Math.abs(y - lastY.current) < 1) return;
+    quietUntil.current = Date.now() + (animated ? 400 : 120); lastY.current = y;
+    ref.current?.scrollTo({ y, animated });
+  };
+  useEffect(() => { jump(at * H, false); return () => clearTimeout(timer.current); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   const settle = (y: number) => {
     const i = Math.max(0, Math.min(rows.length - 1, Math.round(y / H))), v = rows[i];
     if (v !== value) onChange(v);
     // Looping: jump back to the middle copy (it looks the same), so there's always more to scroll.
-    if (loop) ref.current?.scrollTo({ y: (mid + (i % len)) * H, animated: false });
-    else ref.current?.scrollTo({ y: i * H, animated: true });
+    if (loop) jump((mid + (i % len)) * H, false);
+    else jump(i * H, true);
   };
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const y = e.nativeEvent.contentOffset.y; clearTimeout(timer.current); timer.current = setTimeout(() => settle(y), 140); };
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    if (Date.now() < quietUntil.current) return;
+    lastY.current = y;
+    clearTimeout(timer.current); timer.current = setTimeout(() => settle(y), 160);
+  };
   return (
     <View style={{ width, height: H * 5 }} accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: format(value) }}>
       <ScrollView ref={ref} showsVerticalScrollIndicator={false} snapToInterval={H} decelerationRate="fast" onScroll={onScroll} scrollEventThrottle={32}

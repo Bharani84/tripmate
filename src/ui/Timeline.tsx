@@ -7,7 +7,7 @@ import { useToast } from './Toast';
 import { useDayItems } from './ReminderList';
 import { useStore } from '../lib/store';
 import { useNow } from '../lib/useNow';
-import { carriedOver, dateKey, fireMins, fireTimes, isMultiDay, isOvernight, shortDate, isRepeating, Occurrence, Reminder, ringTick, timeLabel } from '../lib/recurrence';
+import { carriedOver, dateKey, everyLabel, fireMins, fireTimes, isMultiDay, isOvernight, shortDate, isRepeating, Occurrence, parseDate, Reminder, ringTick, timeLabel } from '../lib/recurrence';
 
 const RED = '#C2453A';
 /** One reminder sent to several people is stored as one copy per person; show it as one row. */
@@ -20,6 +20,7 @@ export function groupOcc(list: Occurrence[]): Occurrence[][] {
   return [...m.values()];
 }
 const short = (t: string) => timeLabel(t);
+const windowDays = (r: Reminder) => { const n = Math.round((+parseDate(r.end_date!) - +parseDate(r.start_date)) / 864e5); return `${n} day${n > 1 ? 's' : ''}`; };
 const tight = (t: string) => timeLabel(t).replace(':00', '');
 const soon = (d: number) => (d <= 0 ? 'now' : d < 60 ? `in ${d} min` : `in ${Math.floor(d / 60)} h${d % 60 ? ' ' + (d % 60) + ' min' : ''}`);
 
@@ -105,7 +106,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const extra = waiting.length ? `waiting for ${waiting.join(', ')}` : '';
     // A window ("between") shows when it starts and finishes.
     const span = r.time_mode === 'between' && !r.all_day && r.at_time && r.end_time
-      ? (isMultiDay(r) ? `${r.start_date === o.date ? '' : shortDate(r.start_date).slice(5) + ', '}${tight(r.at_time)} to ${r.end_date === o.date ? '' : shortDate(r.end_date!).slice(5) + ', '}${tight(r.end_time)}` : `${tight(r.at_time)} to ${tight(r.end_time)}${isOvernight(r) ? ' next day' : ''}`) + `${r.every_min ? `, every ${r.every_min >= 60 ? r.every_min / 60 + ' h' : r.every_min + ' min'}` : ''}` : '';
+      ? (isMultiDay(r) && r.repeat === 'never' ? `${r.start_date === o.date ? '' : shortDate(r.start_date).slice(5) + ', '}${tight(r.at_time)} to ${r.end_date === o.date ? '' : shortDate(r.end_date!).slice(5) + ', '}${tight(r.end_time)}` : isMultiDay(r) ? `${tight(r.at_time)} to ${tight(r.end_time)}, ${windowDays(r)} later` : `${tight(r.at_time)} to ${tight(r.end_time)}${isOvernight(r) ? ' next day' : ''}`) + `${r.every_min ? `, every ${everyLabel(r.every_min)}` : ''}` : '';
     return (
       <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
         <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: 46 }}>

@@ -125,7 +125,7 @@ test('alerts: one at the ring time plus the chosen minutes before, none for hour
 });
 
 test('until a later date: shows each day, rings across days', () => {
-  const r = { ...base, start_date: '2026-12-08', end_date: '2026-12-10', at_time: '22:00', end_time: '02:00', every_min: 180 };
+  const r = { ...base, repeat: 'never', repeat_days: [], start_date: '2026-12-08', end_date: '2026-12-10', at_time: '22:00', end_time: '02:00', every_min: 180 };
   assert.equal(occursOn(r, '2026-12-07'), false);
   assert.equal(occursOn(r, '2026-12-09'), true);
   assert.equal(occursOn(r, '2026-12-10'), true);
@@ -134,4 +134,18 @@ test('until a later date: shows each day, rings across days', () => {
   assert.deepEqual(fireTimes(r, '2026-12-09'), ['01:00', '04:00', '07:00', '10:00', '13:00', '16:00', '19:00', '22:00']);
   assert.deepEqual(fireTimes(r, '2026-12-10'), ['01:00']);
   assert.deepEqual(fireTimes({ ...r, every_min: null }, '2026-12-09'), []);
+});
+
+test('every 2 days for a month, and a weekly weekend window', () => {
+  const exam = { ...base, repeat: 'never', repeat_days: [], start_date: '2026-12-08', end_date: '2027-01-08', at_time: '18:00', end_time: '18:00', every_min: 2880 };
+  assert.deepEqual(fireTimes(exam, '2026-12-08'), ['18:00']);
+  assert.deepEqual(fireTimes(exam, '2026-12-09'), []);
+  assert.deepEqual(fireTimes(exam, '2026-12-10'), ['18:00']);
+  // Every Friday 6 PM to Sunday 6 PM, every 12 h (Dec 11 2026 is a Friday)
+  const wk = { ...base, repeat: 'weekdays', repeat_days: [5], start_date: '2026-12-11', end_date: '2026-12-13', at_time: '18:00', end_time: '18:00', every_min: 720 };
+  assert.equal(occursOn(wk, '2026-12-12'), true);
+  assert.equal(occursOn(wk, '2026-12-14'), false);
+  assert.equal(occursOn(wk, '2026-12-19'), true);
+  assert.deepEqual(fireTimes(wk, '2026-12-12'), ['06:00', '18:00']);
+  assert.deepEqual(fireTimes(wk, '2026-12-13'), ['06:00', '18:00']);
 });

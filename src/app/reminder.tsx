@@ -14,7 +14,7 @@ import { C, F, ICON } from '../theme';
 
 type AP = 'AM' | 'PM';
 const ALERTS: [number, string][] = [[0, 'At time'], [5, '5 min before'], [15, '15 min before'], [30, '30 min before'], [60, '1 hour before'], [1440, '1 day before']];
-const EVERY: [number, string][] = [[0, 'None'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']];
+const EVERY: [number, string][] = [[0, 'None'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours'], [360, '6 hours'], [480, '8 hours'], [720, '12 hours'], [1440, '1 day'], [2880, '2 days'], [4320, '3 days'], [10080, '1 week'], [20160, '2 weeks']];
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -71,7 +71,7 @@ export default function ReminderForm() {
     open: null as null | 'date' | 'time' | 'time2' | 'alert' | 'more' | 'repeat' | 'every' | 'enddate',
     custom: false,
     // "Until" can end on a later day. Old overnight windows end the next day.
-    endDate: editing?.end_date ?? (editing && isOvernight(editing) ? addDays(start, 1) : start),
+    endDate: editing?.end_date ? addDays(start, Math.round((+parseDate(editing.end_date) - +parseDate(editing.start_date)) / 864e5)) : editing && isOvernight(editing) ? addDays(start, 1) : start,
   }));
   const u = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const tog = (k: NonNullable<typeof f.open>) => u({ open: f.open === k ? null : k });
@@ -85,21 +85,20 @@ export default function ReminderForm() {
     : k === 'custom' ? { rep: '', custom: true, days: repOpt === 'custom' ? f.days : [parseDate(f.date).getDay()] }
     : { rep: '', custom: false, days: k === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : k === 'weekdays' ? [1, 2, 3, 4, 5] : k === 'weekend' ? [0, 6] : [] });
   const repText = repOpt === 'custom' && !f.days.length ? 'Pick days' : repeatLabel({ repeat, repeat_days: f.days });
-  // An end time earlier than the start means the window runs past midnight (night shift).
-  // Repeating reminders: an end earlier than the start runs past midnight (night shift).
-  // One-off reminders: the end has its own date, so the window can run for days.
+  // "Until" has its own date and time, so a window can run for hours or for weeks.
+  // Repeating with an end earlier than the start on the same day: runs past midnight (night shift).
   const oneOff = repeat === 'never';
-  const endDate = oneOff ? (f.endDate < f.date ? f.date : f.endDate) : f.date;
+  const endDate = f.endDate < f.date ? f.date : f.endDate;
   const days = Math.round((+parseDate(endDate) - +parseDate(f.date)) / 864e5);
   const raw = toMin(join(f.h2, f.m2, f.ap2)) - toMin(join(f.h, f.m, f.ap)) + days * 1440;
-  const overnight = !oneOff && raw < 0, win = overnight ? raw + 1440 : raw;
-  const endText = oneOff ? (endDate === f.date ? label(f.h2, f.m2, f.ap2) : `${shortDate(endDate)}, ${label(f.h2, f.m2, f.ap2)}`) : `${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}`;
+  const overnight = days === 0 && raw < 0, win = overnight ? raw + 1440 : raw;
+  const endText = days > 0 ? `${shortDate(endDate)}, ${label(f.h2, f.m2, f.ap2)}` : `${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}`;
   // Moving From carries To along while To is still one hour after it (or would equal From).
   const moveFrom = (h: number, m: number, ap: AP) => {
     const p = plusHour(f.h, f.m, f.ap), follow = (p.h2 === f.h2 && p.m2 === f.m2 && p.ap2 === f.ap2) || (h === f.h2 && m === f.m2 && ap === f.ap2);
     u({ h, m, ap, ...(follow ? plusHour(h, m, ap) : {}) });
   };
-  const bad = f.mode === 'between' && !f.allDay && (win === 0 || (oneOff && win < 0));
+  const bad = f.mode === 'between' && !f.allDay && win <= 0;
   const everyText = EVERY.find(([n]) => n === f.every)?.[1] ?? `${f.every} min`;
   const canSave = !!f.title.trim() && (!mine || !bad);
   const d = parseDate(f.date);
@@ -116,7 +115,8 @@ export default function ReminderForm() {
     };
     // Store an end date only for a window that really runs into a later day (older apps ignore it).
     const between = !f.allDay && f.mode === 'between';
-    const ed = between && oneOff && days > 0 ? endDate : null;
+    // Saved relative to the (possibly earlier) start date, so each repeat gets the same length.
+    const ed = between && days > 0 ? addDays(input.start_date, days) : null;
     if (ed || editing?.end_date) input.end_date = ed;
     if (editing?.group_id) input.group_id = editing.group_id;
     // Someone else's reminder: only my alert times can change.
@@ -197,7 +197,7 @@ export default function ReminderForm() {
           {timeOn && f.open === 'time' ? <TimeWheels h={f.h} m={f.m} ap={f.ap} onChange={moveFrom} /> : null}
           {timeOn ? line({ icon: [ICON.until, '#5B4FBB'], name: 'Until', sub: between ? endText : 'Off, rings once', subMuted: !between,
             onPress: between ? () => tog('time2') : setUntil, open: f.open === 'time2', right: <Switch on={between} label="Until" onPress={setUntil} /> }) : null}
-          {timeOn && between && oneOff && (f.open === 'time2' || f.open === 'enddate') ? line({ indent: true, name: 'Ends on', onPress: () => tog('enddate'), open: f.open === 'enddate', right: pill(endDate === f.date ? 'Same day' : shortDate(endDate), f.open === 'enddate') }) : null}
+          {timeOn && between && (f.open === 'time2' || f.open === 'enddate') ? line({ indent: true, name: 'Ends on', onPress: () => tog('enddate'), open: f.open === 'enddate', right: pill(endDate === f.date ? 'Same day' : shortDate(endDate), f.open === 'enddate') }) : null}
           {timeOn && between && f.open === 'enddate' ? <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Calendar arrows={false} month={f.month} selected={endDate} noPast onPick={(k) => u({ endDate: k < f.date ? f.date : k, open: 'time2' })} onMonth={(mo) => u({ month: mo })} /></View> : null}
           {timeOn && between && f.open === 'time2' ? <TimeWheels h={f.h2} m={f.m2} ap={f.ap2} onChange={(h2, m2, ap2) => u({ h2, m2, ap2 })} /> : null}
           {timeOn && between ? line({ indent: true, name: 'Every', onPress: () => tog('every'), open: f.open === 'every', right: pill(everyText, !!f.every) }) : null}

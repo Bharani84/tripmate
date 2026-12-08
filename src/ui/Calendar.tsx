@@ -19,7 +19,7 @@ export function Calendar({ month, selected, onPick, onMonth, count, noPast, onTo
   const shiftRef = useRef(shift); shiftRef.current = shift;
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 18 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
-    onPanResponderTerminationRequest: () => false,
+    onPanResponderTerminationRequest: () => true,
     onPanResponderRelease: (_, g) => { if (g.dy < -40) shiftRef.current(1); else if (g.dy > 40) shiftRef.current(-1); },
   })).current;
   const nav = (d: string, n: number, label: string) => (
