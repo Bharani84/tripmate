@@ -105,10 +105,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const { data: u } = await supabase.auth.getUser();
     const me = u.user?.id; if (!me) { setSt({ ...empty, ready: true }); return; }
     let { data: circles } = await supabase.from('circles').select('id,name');
-    if (!circles?.length) {
+    let pendingJoin: string | null = null; try { pendingJoin = localStorage.getItem('tm-join'); } catch {}
+    if (!circles?.length && !pendingJoin) {
       // First sign-in: make a "Family" circle so invites work straight away.
       const { data: c } = await supabase.from('circles').insert({ name: 'Family', created_by: me }).select('id,name').single();
       if (c) { await supabase.from('circle_members').insert({ circle_id: c.id, user_id: me }); circles = [c]; }
+    }
+    // Use the family circle with the most people (after joining someone, that's theirs, not your own empty one).
+    if (circles && circles.length > 1) {
+      const { data: mem } = await supabase.from('circle_members').select('circle_id');
+      const n = (id: string) => (mem ?? []).filter((m) => m.circle_id === id).length;
+      circles = [...circles].sort((a, b) => n(b.id) - n(a.id));
     }
     const since = dateKey(new Date(Date.now() - 60 * 864e5));
     const [p, r, l, s, t] = await Promise.all([
@@ -176,7 +183,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!supabase) return null;
       // On the web, the email's link (if someone taps it instead of typing the code) comes back to this site.
       const back = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin + (process.env.EXPO_PUBLIC_BASE_PATH ?? '') + '/' : undefined;
-      const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: back } });
+      // Carry an invite code through the email link, in case the email opens in a different browser.
+      let join: string | null = null; try { join = localStorage.getItem('tm-join'); } catch {}
+      const backTo = back && join ? back + 'join/' + join : back;
+      const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: backTo } });
       return err(error);
     },
     verifyCode: async (email, code) => {
