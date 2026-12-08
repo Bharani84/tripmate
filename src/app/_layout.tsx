@@ -37,7 +37,7 @@ function Gate() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="reminder" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="add-item" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.5] }} />
+      <Stack.Screen name="add-item" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.5, 0.9] }} />
     </Stack>
   );
 }
