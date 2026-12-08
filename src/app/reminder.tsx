@@ -32,13 +32,21 @@ const REP_OPTS: [RepOpt, string][] = [['never', 'Never'], ['daily', 'Every day']
 
 export default function ReminderForm() {
   const st = useStore(), router = useRouter(), toast = useToast(), insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id?: string; date?: string }>();
+  const params = useLocalSearchParams<{ id?: string; ids?: string; date?: string }>();
   const today = dateKey(new Date());
   const editing = params.id ? st.reminders.find((r) => r.id === params.id) : undefined;
   // The same reminder sent to several people is one copy per person: edit them together.
   const same = (a: typeof editing, b: typeof editing) => !!a && !!b && a.created_by === b.created_by && a.title === b.title && a.start_date === b.start_date && a.all_day === b.all_day
     && a.at_time === b.at_time && a.end_time === b.end_time && a.every_min === b.every_min && a.repeat === b.repeat && a.repeat_days.join() === b.repeat_days.join();
-  const [group] = useState(() => (editing ? st.reminders.filter((r) => !r.deleted_at && same(r, editing)) : []));
+  // The row that was tapped says exactly which copies it holds; otherwise match them, one per person.
+  const [group] = useState(() => {
+    if (!editing) return [];
+    const ids = params.ids ? params.ids.split(',') : null;
+    const list = st.reminders.filter((r) => !r.deleted_at && (ids ? ids.includes(r.id) : same(r, editing)));
+    if (!list.some((r) => r.id === editing.id)) list.unshift(editing);
+    const seen = new Set<string>();
+    return list.filter((r) => (r.id === editing.id || r.for_user !== editing.for_user) && !seen.has(r.for_user) && !!seen.add(r.for_user));
+  });
   // Someone else set this up: I can change my own copy, and see who else has it.
   const mine = !editing || editing.created_by === st.me;
   const start = editing?.start_date ?? (params.date && params.date >= today ? params.date : today);

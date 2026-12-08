@@ -62,7 +62,11 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
       if (!quiet) toast(`Done for ${short(t)}`, () => st.logAction(r.id, o.date, t, 'undone'));
     } else st.logAction(r.id, o.date, null, 'done');
   };
-  const editGroup = (g: Occurrence[]) => edit(g.find((o) => o.reminder.for_user === st.me) ?? g[0]);
+  const editGroup = (g: Occurrence[]) => {
+    const o = g.find((x) => x.reminder.for_user === st.me) ?? g[0];
+    if (o.reminder.created_by !== st.me) return edit(o);
+    router.push({ pathname: '/reminder', params: { id: o.reminder.id, ids: g.map((x) => x.reminder.id).join(',') } });
+  };
   const removeGroup = (g: Occurrence[]) => g.forEach((o) => remove(o));
   const edit = (o: Occurrence) => (o.reminder.created_by === st.me ? router.push({ pathname: '/reminder', params: { id: o.reminder.id } }) : toast(`${st.personName(o.reminder.created_by)} made this one, so only they can change it.`));
   const remove = (o: Occurrence) => {
@@ -85,11 +89,11 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
           <View style={{ width: 44, alignItems: 'center' }}>
             <Pressable onPress={() => tickGroup(g)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: gDone }} accessibilityLabel={`Mark ${r.title} done`}
               style={{ marginTop: 13, height: 18, flexDirection: 'row' }}>
-              {g.map((x, j) => {
+              {g.filter((x, i) => g.findIndex((y) => y.reminder.for_user === x.reminder.for_user) === i).slice(0, 2).map((x, j, shown2) => {
                 const c = st.personColor(x.reminder.for_user);
                 return (
-                  <View key={key(x)} style={{ marginLeft: j ? (g.length > 2 ? -10 : -7) : 0, width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: x.done ? C.muted : c, backgroundColor: x.done ? C.muted : isNext ? c : C.card, alignItems: 'center', justifyContent: 'center' }}>
-                    {x.done && j === g.length - 1 ? <Icon d={ICON.check} size={10} color="#FFFFFF" width={3.6} /> : null}
+                  <View key={key(x)} style={{ marginLeft: j ? -7 : 0, width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: x.done ? C.muted : c, backgroundColor: x.done ? C.muted : isNext ? c : C.card, alignItems: 'center', justifyContent: 'center' }}>
+                    {x.done && j === shown2.length - 1 ? <Icon d={ICON.check} size={10} color="#FFFFFF" width={3.6} /> : null}
                   </View>
                 );
               })}
