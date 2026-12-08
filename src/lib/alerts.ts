@@ -1,6 +1,6 @@
 // Reminder alerts on the web: a notification at each ring, plus the "before" alerts set on the reminder.
-// They are timers inside the open app, so they only fire while Tripmate is open in a tab (even in the
-// background). Alerts with the app fully closed need push from a server, which this doesn't do yet.
+// They are timers inside the open app, so they only fire while Tripmate is open and on screen (iPhone pauses
+// pages in the background). Alerts with the app closed need push from a server, which this doesn't do yet.
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { LogEntry, plannedAlerts, Reminder } from './recurrence';
