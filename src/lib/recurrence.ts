@@ -22,6 +22,8 @@ export interface Reminder {
   repeat_days: number[]; // 0 = Sunday
   alerts_min: number[];
   deleted_at: string | null;
+  /** Same id on every copy of one reminder sent to several people. Missing on rows made before it existed. */
+  group_id?: string | null;
 }
 
 export interface LogEntry {
@@ -52,15 +54,18 @@ export function timeLabel(t: string): string {
   return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? 'PM' : 'AM'}`;
 }
 
+const daysIn = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
 export function occursOn(r: Reminder, date: string): boolean {
   if (r.deleted_at || date < r.start_date) return false;
-  if (date === r.start_date) return true;
   const d = parseDate(date), s = parseDate(r.start_date);
   switch (r.repeat) {
-    case 'weekdays': return r.repeat_days.includes(d.getDay());
-    case 'monthly': return d.getDate() === s.getDate();
-    case 'yearly': return d.getDate() === s.getDate() && d.getMonth() === s.getMonth();
-    default: return false;
+    // "Mon to Fri" started on a Saturday starts on the Monday.
+    case 'weekdays': return r.repeat_days.length ? r.repeat_days.includes(d.getDay()) : date === r.start_date;
+    // Set on the 31st: rings on the last day of shorter months (Feb 28, Apr 30, ...).
+    case 'monthly': return d.getDate() === Math.min(s.getDate(), daysIn(d));
+    // Set on Feb 29: rings on Feb 28 in other years.
+    case 'yearly': return d.getMonth() === s.getMonth() && d.getDate() === Math.min(s.getDate(), daysIn(d));
+    default: return date === r.start_date;
   }
 }
 
@@ -84,9 +89,13 @@ export function fireTimes(r: Reminder): string[] {
 export function occurrence(r: Reminder, date: string, log: LogEntry[]): Occurrence {
   const mine = log.filter((l) => l.reminder_id === r.id && l.on_date === date).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const perFire = new Map<string, LogAction>();
-  let dayAction: LogAction | null = null;
+  // Deleting a day and ticking it are kept apart, so "Restore" brings back a ticked day still ticked.
+  let deleted = false, dayAction: LogAction | null = null;
   for (const l of mine) {
-    if (l.fire_time) perFire.set(l.fire_time.slice(0, 5), l.action);
+    if (l.fire_time) { perFire.set(l.fire_time.slice(0, 5), l.action); continue; }
+    if (l.action === 'deleted') deleted = true;
+    else if (l.action === 'undone' && deleted) deleted = false; // Restore / undo of a delete
+    else if (l.action === 'undone') { dayAction = null; perFire.clear(); } // reopen the whole day, every ring included
     else dayAction = l.action;
   }
   const handled = new Set([...perFire].filter(([, a]) => a === 'done' || a === 'skipped').map(([t]) => t));
@@ -96,7 +105,7 @@ export function occurrence(r: Reminder, date: string, log: LogEntry[]): Occurren
   return {
     reminder: r,
     date,
-    deleted: dayAction === 'deleted',
+    deleted,
     done: dayAction === 'done' || dayAction === 'skipped' || allFiresHandled,
     skipped: dayAction === 'skipped' || (allFiresHandled && lastFire === 'skipped'),
     handled,
@@ -109,6 +118,32 @@ export function itemsForDate(rems: Reminder[], log: LogEntry[], date: string, sh
     .filter((r) => show(r) && occursOn(r, date))
     .map((r) => occurrence(r, date, log))
     .sort((a, b) => Number(a.done) - Number(b.done) || (fireTimes(a.reminder)[0] ?? '').localeCompare(fireTimes(b.reminder)[0] ?? ''));
+}
+
+/**
+ * Yesterday's overnight windows (e.g. 10 PM to 6 AM) that still have rings left after midnight today.
+ * Their date stays yesterday's, so ticking them logs against the right day.
+ */
+export function carriedOver(rems: Reminder[], log: LogEntry[], date: string, nowMin: number, show?: (r: Reminder) => boolean): Occurrence[] {
+  const d = parseDate(date), y = dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
+  return itemsForDate(rems, log, y, show).filter((o) => !o.done && !o.deleted && isOvernight(o.reminder)
+    && fireMins(o.reminder).some((m, i) => m - 1440 >= nowMin && !o.handled.has(fireTimes(o.reminder)[i])));
+}
+
+/**
+ * Tapping the dot of a reminder that rings several times. Marks the ring that most recently went off
+ * (or the next one, if none has yet) as done. Earlier rings that were never ticked count as skipped,
+ * so they don't stay open forever. `nowMin` is minutes after midnight of the occurrence's day
+ * (add 1440 when it is yesterday's overnight window); pass null for a day that isn't today.
+ */
+export function ringTick(r: Reminder, handled: Set<string>, nowMin: number | null): { done: string; skip: string[] } | null {
+  const mins = fireMins(r), times = mins.map((m) => fromMin(m % 1440));
+  const open = mins.map((m, i) => ({ m, t: times[i] })).filter((x) => !handled.has(x.t));
+  if (!open.length) return null;
+  if (nowMin === null) return { done: open[0].t, skip: [] };
+  const due = open.filter((x) => x.m <= nowMin + 5); // a ring 5 min away counts as "this one"
+  if (!due.length) return { done: open[0].t, skip: [] };
+  return { done: due[due.length - 1].t, skip: due.slice(0, -1).map((x) => x.t) };
 }
 
 /** The next ring from now, for the Next card. */
@@ -149,6 +184,23 @@ export function upcomingRings(rems: Reminder[], log: LogEntry[], from: Date, me:
     }
   }
   return out.sort((a, b) => +a.at - +b.at).slice(0, limit);
+}
+
+/** What should ring for me in the next day: at each ring time, and the chosen minutes before it. */
+export function plannedAlerts(rems: Reminder[], log: LogEntry[], now: Date, me: string) {
+  const out: { key: string; at: number; title: string; body: string }[] = [];
+  for (const x of upcomingRings(rems, log, now, me, 1, 200)) {
+    const r = x.reminder, loc = (r as { location?: string | null }).location, many = r.time_mode === 'between' && !!r.every_min;
+    // Rings every hour: just the ring itself, no "5 min before" for each one.
+    const before = many ? [] : r.alerts_min.filter((m) => m > 0);
+    for (const m of [0, ...before]) {
+      const at = +x.at - m * 60000;
+      if (at <= +now || at - +now > 864e5) continue;
+      const when = m === 0 ? `Now · ${timeLabel(x.time)}` : `${m >= 1440 ? 'Tomorrow' : m >= 60 ? `In ${m / 60} h` : `In ${m} min`} · ${timeLabel(x.time)}`;
+      out.push({ key: `${r.id}|${x.date}|${x.time}|${m}`, at, title: r.title, body: when + (loc ? ` · ${loc}` : '') });
+    }
+  }
+  return out;
 }
 
 const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

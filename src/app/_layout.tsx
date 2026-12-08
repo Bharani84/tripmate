@@ -3,6 +3,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { StoreProvider, useStore } from '../lib/store';
+import { useAlerts } from '../lib/alerts';
 import { ToastProvider } from '../ui/Toast';
 import { SignIn } from '../ui/SignIn';
 import { NameStep } from '../ui/NameStep';
@@ -28,6 +29,7 @@ function Gate() {
     let code: string | null = null; try { code = localStorage.getItem('tm-join'); } catch {}
     if (code && !path.startsWith('/join')) router.replace({ pathname: '/join/[code]', params: { code } });
   }, [st.ready, st.me]);
+  useAlerts(st.reminders, st.log, st.me);
   if (!st.ready) return null;
   if (!st.demo && !st.session) return <SignIn />;
   if (!st.demo && st.me && !st.myName.trim()) return <NameStep />;

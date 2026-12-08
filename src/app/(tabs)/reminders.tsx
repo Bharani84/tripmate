@@ -7,6 +7,7 @@ import { ViewMenu } from '../../ui/ViewMenu';
 import { Calendar } from '../../ui/Calendar';
 import { Timeline, groupOcc } from '../../ui/Timeline';
 import { useStore } from '../../lib/store';
+import { useNow } from '../../lib/useNow';
 import { dateKey, itemsForDate, parseDate } from '../../lib/recurrence';
 import { C, F, ICON, SHEET } from '../../theme';
 
@@ -15,7 +16,7 @@ const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'
 
 export default function Reminders() {
   const st = useStore(), router = useRouter();
-  const now = new Date(), today = dateKey(now), tom = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+  const now = useNow(), today = dateKey(now), tom = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
   // Month or list: the choice is remembered on this phone.
   const [view, setViewRaw] = useState<'cal' | 'list'>(() => { try { return localStorage.getItem('tm-rem-view') === 'list' ? 'list' : 'cal'; } catch { return 'cal'; } });
   const setView = (v: 'cal' | 'list') => { setViewRaw(v); try { localStorage.setItem('tm-rem-view', v); } catch {} };
@@ -46,7 +47,7 @@ export default function Reminders() {
       {view === 'cal' ? (
         <>
           <Sheet tone={K} style={{ paddingTop: 6 }}>
-            <Calendar plain accent={K.fg} month={month} selected={sel} onPick={setSel} onMonth={setMonth} arrows={false} right={menu} onTitle={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
+            <Calendar plain accent={K.fg} month={month} selected={sel} onPick={setSel} onMonth={setMonth} count={left} arrows={false} right={menu} onTitle={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
           </Sheet>
           {day(sel, true)}
         </>

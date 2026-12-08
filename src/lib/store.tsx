@@ -27,6 +27,9 @@ interface State {
 const EXPIRED = 'Your sign-in expired. Please sign in again.';
 const empty: State = { me: null, myName: '', people: [], circles: [], reminders: [], log: [], shopping: [], trust: {}, ready: false };
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+/** A real uuid (the database column is uuid). */
+const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
 const nowIso = () => new Date().toISOString();
 
 // ---------- demo data ----------
@@ -205,12 +208,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     createReminder: async (input, forUsers) => {
       if (!(await fresh())) return EXPIRED as never;
       const me = stRef.current.me!;
+      // Every copy gets the same group id, so the copies stay linked even after edits.
+      // To add people to an existing reminder, pass its group_id in input.
+      const group_id = input.group_id ?? newId();
       if (!supabase) {
-        patch((s) => ({ reminders: s.reminders.concat(forUsers.map((u) => ({ ...input, id: uid(), for_user: u, created_by: me, deleted_at: null,
+        patch((s) => ({ reminders: s.reminders.concat(forUsers.map((u) => ({ ...input, group_id, id: uid(), for_user: u, created_by: me, deleted_at: null,
           status: (u === me || demoTrustsMe[u] ? 'accepted' : 'pending') as Reminder['status'] }))) }));
         return null;
       }
-      const { error } = await supabase.from('reminders').insert(forUsers.map((u) => ({ ...input, for_user: u, created_by: me })));
+      let { error } = await supabase.from('reminders').insert(forUsers.map((u) => ({ ...input, group_id, for_user: u, created_by: me })));
+      // Database not updated yet (migration 0004 not run): save without the group id.
+      if (error && /group_id/.test(error.message)) ({ error } = await supabase.from('reminders').insert(forUsers.map((u) => ({ ...input, group_id: undefined, for_user: u, created_by: me }))));
       await load(); return err(error);
     },
     updateReminder: async (id, input) => {
