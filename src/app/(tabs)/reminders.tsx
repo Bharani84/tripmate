@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../../ui/Screen';
-import { Sheet, SheetHead, Segment } from '../../ui/Sheet';
+import { Sheet, SheetHead } from '../../ui/Sheet';
+import { ViewMenu } from '../../ui/ViewMenu';
 import { Calendar } from '../../ui/Calendar';
 import { Timeline, groupOcc } from '../../ui/Timeline';
 import { useStore } from '../../lib/store';
@@ -15,7 +16,9 @@ const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'
 export default function Reminders() {
   const st = useStore(), router = useRouter();
   const now = new Date(), today = dateKey(now), tom = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
-  const [view, setView] = useState<'cal' | 'list'>('cal');
+  // Month or list: the choice is remembered on this phone.
+  const [view, setViewRaw] = useState<'cal' | 'list'>(() => { try { return localStorage.getItem('tm-rem-view') === 'list' ? 'list' : 'cal'; } catch { return 'cal'; } });
+  const setView = (v: 'cal' | 'list') => { setViewRaw(v); try { localStorage.setItem('tm-rem-view', v); } catch {} };
   const [sel, setSel] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [span, setSpan] = useState(30);
@@ -36,19 +39,25 @@ export default function Reminders() {
       </Sheet>
     );
   };
+  const menu = <ViewMenu value={view} onChange={setView} color={K.fg} options={[['cal', 'Month', ICON.month], ['list', 'List', ICON.list]]} />;
   const upcoming = Array.from({ length: span }, (_, i) => dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i))).filter((k) => left(k) > 0);
   return (
-    <Screen title="Reminders" subtitle={view === 'cal' ? 'Tap a day to see or add' : 'Every day that has something planned'}>
-      <Segment value={view} onChange={setView} options={[['cal', 'Calendar'], ['list', 'All upcoming']]} />
+    <Screen title="Reminders" subtitle={view === 'cal' ? 'Tap a day, swipe up or down for other months' : 'Every day that has something planned'}>
       {view === 'cal' ? (
         <>
           <Sheet tone={K} style={{ paddingTop: 6 }}>
-            <Calendar plain accent={K.fg} month={month} selected={sel} onPick={setSel} onMonth={setMonth} onToday={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
+            <Calendar plain accent={K.fg} month={month} selected={sel} onPick={setSel} onMonth={setMonth} right={menu} onTitle={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
           </Sheet>
           {day(sel, true)}
         </>
       ) : (
         <>
+          <Sheet tone={K} style={{ paddingVertical: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
+              <Text style={{ flex: 1, fontFamily: F.bold, fontSize: 17, color: C.text }}>Next {span} days</Text>
+              {menu}
+            </View>
+          </Sheet>
           {upcoming.length === 0 ? <Text style={{ fontFamily: F.medium, fontSize: 15, color: C.sub, paddingHorizontal: 22 }}>Nothing coming up in the next {span} days.</Text> : null}
           {upcoming.map((d) => day(d, false))}
           <Pressable onPress={() => setSpan(span + 30)} style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 20, backgroundColor: '#F1F3F4' }}>
