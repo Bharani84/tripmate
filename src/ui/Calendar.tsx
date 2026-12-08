@@ -7,8 +7,8 @@ import { dateKey } from '../lib/recurrence';
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-export function Calendar({ month, selected, onPick, onMonth, count, noPast, onToday, accent = C.accent, plain, right, onTitle }: {
-  onTitle?: () => void; right?: ReactNode; accent?: string; plain?: boolean; month: string; selected: string; onPick: (k: string) => void; onMonth: (m: string) => void; count?: (k: string) => number; noPast?: boolean; onToday?: () => void;
+export function Calendar({ month, selected, onPick, onMonth, count, noPast, onToday, accent = C.accent, plain, right, onTitle, arrows = true }: {
+  arrows?: boolean; onTitle?: () => void; right?: ReactNode; accent?: string; plain?: boolean; month: string; selected: string; onPick: (k: string) => void; onMonth: (m: string) => void; count?: (k: string) => number; noPast?: boolean; onToday?: () => void;
 }) {
   const [y, m] = month.split('-').map(Number), today = dateKey(new Date());
   const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
@@ -31,7 +31,7 @@ export function Calendar({ month, selected, onPick, onMonth, count, noPast, onTo
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 }}>
         <Pressable style={{ flex: 1 }} disabled={!onTitle} onPress={onTitle} accessibilityLabel={onTitle ? 'Back to today' : undefined}><Text style={{ fontFamily: F.bold, fontSize: plain ? 17 : 19, color: plain ? C.text : accent }}>{MON[m - 1]} {y}</Text></Pressable>
-        {nav(ICON.chevron, -1, 'Previous month')}{nav(ICON.chevron, 1, 'Next month')}
+        {arrows ? <>{nav(ICON.chevron, -1, 'Previous month')}{nav(ICON.chevron, 1, 'Next month')}</> : null}
         {onToday ? <Pressable onPress={onToday} style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: plain ? C.card : C.soft, borderWidth: plain ? 0 : 1.5, borderColor: C.border, justifyContent: 'center' }}><Text style={{ fontFamily: F.bold, fontSize: 13, color: plain ? accent : C.ink }}>Today</Text></Pressable> : null}
         {right}
       </View>
