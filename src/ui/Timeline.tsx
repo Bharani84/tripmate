@@ -69,13 +69,8 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const r = o.reminder;
     if (o.done) return st.logAction(r.id, o.date, null, 'undone');
     stay.add(key(o));
-    const pend = fireTimes(r, o.date).filter((t) => !o.handled.has(t));
-    // Rings several times: tick the ring that just went off; earlier unticked rings count as skipped.
-    const pick = pend.length > 1 && date >= today ? ringTick(r, o.handled, date === today ? nowMin - off(o) : null, o.date) : null;
-    if (!pick) return st.logAction(r.id, o.date, null, 'done');
-    pick.skip.forEach((t) => st.logAction(r.id, o.date, t, 'skipped'));
-    st.logAction(r.id, o.date, pick.done, 'done');
-    if (!quiet) toast(`Done for ${short(pick.done)}`, () => [pick.done, ...pick.skip].forEach((t) => st.logAction(r.id, o.date, t, 'undone')));
+    // One tap marks the whole reminder done for the day, even one that rings several times.
+    st.logAction(r.id, o.date, null, 'done');
   };
   // Opens the reminder. Someone else's reminder opens too (to see notes, place and who else has it);
   // the screen only lets me change my own copy.
