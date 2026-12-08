@@ -23,6 +23,7 @@ interface State {
   ready: boolean;
 }
 
+const EXPIRED = 'Your sign-in expired. Please sign in again.';
 const empty: State = { me: null, people: [], circles: [], reminders: [], log: [], shopping: [], trust: {}, ready: false };
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const nowIso = () => new Date().toISOString();
@@ -150,6 +151,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ----- actions -----
   const err = (e: { message: string } | null) => (e ? e.message : null);
+  // Make sure we still have a live sign-in before writing. Phones pause background tabs, so the
+  // login token can expire unnoticed. Refresh it; if that fails, go back to the sign-in screen.
+  const fresh = async () => {
+    if (!supabase) return true;
+    const { data } = await supabase.auth.getSession();
+    let s = data.session;
+    if (!s || (s.expires_at ?? 0) * 1000 < Date.now() + 60_000) s = (await supabase.auth.refreshSession()).data.session;
+    if (s) return true;
+    await supabase.auth.signOut({ scope: 'local' });
+    setSt({ ...empty, ready: true });
+    return false;
+  };
 
   const store: Store = useMemo(() => ({
     ...st,
@@ -173,11 +186,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     signOut: async () => { if (supabase) { await supabase.auth.signOut(); setSt({ ...empty, ready: true }); } },
     setMyName: async (name) => {
+      if (!(await fresh())) return EXPIRED as never;
       patch((s) => ({ people: s.people.map((p) => (p.id === s.me ? { ...p, name: 'You' } : p)) }));
       if (supabase && st.me) await supabase.from('profiles').update({ name: name.trim() }).eq('id', st.me);
     },
 
     createReminder: async (input, forUsers) => {
+      if (!(await fresh())) return EXPIRED as never;
       const me = stRef.current.me!;
       if (!supabase) {
         patch((s) => ({ reminders: s.reminders.concat(forUsers.map((u) => ({ ...input, id: uid(), for_user: u, created_by: me, deleted_at: null,
@@ -188,22 +203,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await load(); return err(error);
     },
     updateReminder: async (id, input) => {
+      if (!(await fresh())) return EXPIRED as never;
       patch((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, ...input } : r)) }));
       if (!supabase) return null;
       const { error } = await supabase.from('reminders').update(input).eq('id', id);
       if (error) await load(); return err(error);
     },
     deleteReminder: async (id, deleted) => {
+      if (!(await fresh())) return EXPIRED as never;
       const at = deleted ? nowIso() : null;
       patch((s) => ({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, deleted_at: at } : r)) }));
       if (supabase) await supabase.from('reminders').update({ deleted_at: at }).eq('id', id);
     },
     logAction: async (reminderId, date, fireTime, action) => {
+      if (!(await fresh())) return EXPIRED as never;
       const entry: LogEntry = { reminder_id: reminderId, on_date: date, fire_time: fireTime, action, created_at: nowIso() };
       patch((s) => ({ log: s.log.concat([entry]) }));
       if (supabase) await supabase.from('reminder_log').insert({ reminder_id: reminderId, on_date: date, fire_time: fireTime, action, by_user: stRef.current.me });
     },
     respond: async (reminderId, accept, alwaysTrust) => {
+      if (!(await fresh())) return EXPIRED as never;
       const r = stRef.current.reminders.find((x) => x.id === reminderId);
       patch((s) => ({ reminders: s.reminders.map((x) => (x.id === reminderId ? { ...x, status: accept ? 'accepted' : 'declined' } : x)),
         trust: accept && alwaysTrust && r ? { ...s.trust, [r.created_by]: true } : s.trust }));
@@ -212,34 +231,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (accept && alwaysTrust && r) await supabase.from('trust').upsert({ user_id: stRef.current.me, trusted_id: r.created_by, auto_accept: true });
     },
     setTrust: async (personId, on) => {
+      if (!(await fresh())) return EXPIRED as never;
       patch((s) => ({ trust: { ...s.trust, [personId]: on } }));
       if (supabase) await supabase.from('trust').upsert({ user_id: stRef.current.me, trusted_id: personId, auto_accept: on });
     },
 
     addShop: async (name, shop) => {
+      if (!(await fresh())) return EXPIRED as never;
       const circle = stRef.current.circles[0]?.id; if (!circle || !name.trim()) return;
       const item: ShopItem = { id: uid(), circle_id: circle, name: name.trim(), shop, bought: false, deleted_at: null };
       patch((s) => ({ shopping: s.shopping.concat([item]) }));
       if (supabase) { await supabase.from('shopping_items').insert({ circle_id: circle, name: item.name, shop, added_by: stRef.current.me }); await load(); }
     },
     toggleShop: async (id) => {
+      if (!(await fresh())) return EXPIRED as never;
       const it = stRef.current.shopping.find((x) => x.id === id); if (!it) return;
       patch((s) => ({ shopping: s.shopping.map((x) => (x.id === id ? { ...x, bought: !x.bought } : x)) }));
       if (supabase) await supabase.from('shopping_items').update({ bought: !it.bought, updated_at: nowIso() }).eq('id', id);
     },
     removeShop: async (id, deleted) => {
+      if (!(await fresh())) return EXPIRED as never;
       const at = deleted ? nowIso() : null;
       patch((s) => ({ shopping: s.shopping.map((x) => (x.id === id ? { ...x, deleted_at: at } : x)) }));
       if (supabase) await supabase.from('shopping_items').update({ deleted_at: at }).eq('id', id);
     },
 
     createInvite: async () => {
+      if (!(await fresh())) return null;
       if (!supabase) return 'demo123';
       const circle = stRef.current.circles[0]?.id; if (!circle) return null;
       const { data } = await supabase.from('invites').insert({ circle_id: circle, created_by: stRef.current.me }).select('code').single();
       return data?.code ?? null;
     },
     joinWithCode: async (code) => {
+      if (!(await fresh())) return EXPIRED as never;
       if (!supabase) return null;
       const { error } = await supabase.rpc('join_with_code', { p_code: code });
       await load(); return err(error);
