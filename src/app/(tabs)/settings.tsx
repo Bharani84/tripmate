@@ -75,9 +75,9 @@ export default function Settings() {
       <Sheet tone={N}>
         <SheetHead tone={N} title="Alerts on this phone" />
         <Text style={[T.sub, { paddingTop: 10 }]}>
-          {alerts === 'on' ? 'On. Reminders pop up at their time while Tripmate is open (it can be in the background).'
+          {alerts === 'on' ? 'On. Reminders pop up at their time while Tripmate is open. With the app closed or the phone locked, alerts can’t come through yet.'
             : alerts === 'blocked' ? 'Blocked in your browser settings. Allow notifications for this site, then come back.'
-            : alerts === 'unsupported' ? 'This browser can’t show alerts. On iPhone, add Tripmate to the Home Screen first.'
+            : alerts === 'unsupported' ? 'This browser can’t show alerts. On iPhone: in Safari tap Share, then Add to Home Screen, open Tripmate from that icon, and turn alerts on here.'
             : 'Turn on to get a pop-up when a reminder is due.'}
         </Text>
         {alerts === 'off' ? <Button label="Turn on alerts" onPress={turnOn} style={{ marginVertical: 12 }} /> : <View style={{ height: 12 }} />}

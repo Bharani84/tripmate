@@ -1,0 +1,15 @@
+{
+  "name": "Tripmate",
+  "short_name": "Tripmate",
+  "id": "/tripmate/",
+  "start_url": "/tripmate/",
+  "scope": "/tripmate/",
+  "display": "standalone",
+  "background_color": "#F8F6F2",
+  "theme_color": "#F8F6F2",
+  "icons": [
+    { "src": "/tripmate/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/tripmate/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/tripmate/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
