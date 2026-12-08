@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { C, F, ICON } from '../theme';
 import { Icon } from './Icon';
@@ -7,6 +7,7 @@ import { useToast } from './Toast';
 import { forMe, useDayItems } from './ReminderList';
 import { useStore } from '../lib/store';
 import { useNow } from '../lib/useNow';
+import { categoryOf } from '../lib/categories';
 import { carriedOver, dateKey, everyLabel, fireMins, fireTimes, isMultiDay, isOvernight, shortDate, isRepeating, Occurrence, parseDate, Reminder, ringTick, timeLabel } from '../lib/recurrence';
 
 const RED = '#C2453A';
@@ -28,6 +29,7 @@ const soon = (d: number) => (d <= 0 ? 'now' : d < 60 ? `in ${d} min` : `in ${Mat
 /** look="list" (Home): round tick on the left, title, time on the right with "in 41 min" under it for what's still to come. */
 export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: { date: string; bg: string; showFolds?: boolean; emptyText?: string; look?: 'timeline' | 'list' }) {
   const st = useStore(), router = useRouter(), toast = useToast(), now = useNow(), stay = useStay();
+  const wide = useWindowDimensions().width >= 700; // on a computer the kind is also written out
   const today = dateKey(now), nowMin = now.getHours() * 60 + now.getMinutes();
   const day = useDayItems(date);
   // After midnight, last night's 10 PM to 6 AM window is still ringing: show it on today too.
@@ -96,6 +98,7 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
     const o = g.find((x) => !x.done) ?? g[0];
     const r = o.reminder, inf = folded ? info(o) : infos.get(key(o)) ?? info(o), isNext = !!next && g.some((x) => !x.done && infos.get(key(x))?.min === infos.get(key(next))!.min);
     const gDone = g.every((x) => x.done);
+    const cat = categoryOf(r.title);
     const pc = st.personColor(r.for_user), last = i === list.length - 1;
     const tc = gDone ? C.muted : isNext ? pc : inf.missed ? RED : C.sub;
     const waiting = g.filter((x) => x.reminder.status === 'pending').map((x) => st.personName(x.reminder.for_user).split(' ')[0]);
@@ -153,13 +156,18 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
             {!last ? <View style={{ flex: 1, width: 2, backgroundColor: 'rgba(23,32,42,0.08)', marginTop: 3 }} /> : null}
           </View>
           <Pressable onPress={() => editGroup(g)} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`}
-            style={{ flex: 1, marginBottom: 4, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14, backgroundColor: isNext ? C.card : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            style={{ flex: 1, marginBottom: 4, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14, backgroundColor: isNext ? C.card : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            {/* Small icon for what kind of reminder it is (Medicine, Lab test, Payment...), picked from words in the title. */}
+            <View accessibilityLabel={cat.name} style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: gDone ? C.pill : cat.tile, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon d={cat.icon} size={16} color={gDone ? C.muted : cat.fg} width={2} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 17, color: gDone ? C.muted : C.text, textDecorationLine: gDone ? 'line-through' : 'none' }}>
                 {r.title}{extra ? <Text style={{ fontSize: 13, color: C.muted }}>{'  ' + extra}</Text> : null}
               </Text>
               {span ? <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 13, color: C.muted, marginTop: 1 }}>{span}</Text> : null}
             </View>
+            {wide && cat.key !== 'general' ? <Text style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden', backgroundColor: gDone ? C.pill : cat.tile, fontFamily: F.semibold, fontSize: 12, color: gDone ? C.muted : cat.fg }}>{cat.name}</Text> : null}
             {isNext ? <Text style={{ fontFamily: F.semibold, fontSize: 13, color: pc }}>{soon(inf.min - nowMin)}</Text> : null}
           </Pressable>
         </View>
