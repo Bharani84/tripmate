@@ -49,7 +49,7 @@ export default function Reminders() {
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const monthName = (k: string) => `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`;
   return (
-    <Screen title="Reminders" subtitle={view === 'cal' ? 'Tap a day, swipe up or down for other months' : 'Coming up, soonest first'}>
+    <Screen title="Reminders" subtitle={view === 'cal' ? 'Tap a day, swipe up or down for other months' : undefined}>
       {view === 'cal' ? (
         <>
           <Sheet tone={K} style={{ paddingTop: 6 }}>
