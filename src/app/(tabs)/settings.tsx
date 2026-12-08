@@ -13,7 +13,7 @@ const WEB = process.env.EXPO_PUBLIC_WEB_URL || (Platform.OS === 'web' && typeof 
 
 export default function Settings() {
   const st = useStore(), toast = useToast();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(st.myName);
   const [code, setCode] = useState('');
   const [link, setLink] = useState<string | null>(null);
   const others = st.people.filter((p) => p.id !== st.me);
@@ -38,7 +38,7 @@ export default function Settings() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}>
           <TextInput value={name} onChangeText={setName} placeholder="How your family sees you" placeholderTextColor={C.muted}
             style={{ flex: 1, minWidth: 0, outlineWidth: 0, height: 44, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 12, fontFamily: F.semibold, fontSize: 15, color: C.text }} />
-          <Button label="Save" disabled={!name.trim()} onPress={() => { st.setMyName(name); toast('Name saved'); setName(''); }} />
+          <Button label="Save" disabled={!name.trim() || name.trim() === st.myName} onPress={() => { st.setMyName(name); toast('Name saved: ' + name.trim()); }} />
         </View>
       </Sheet>
 
