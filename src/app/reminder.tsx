@@ -53,8 +53,13 @@ export default function ReminderForm() {
   const repeats = !!editing && editing.repeat !== 'never';
   const shownDay = repeats ? (params.on && params.on >= editing!.start_date ? params.on : editing!.start_date < today ? today : editing!.start_date) : undefined;
   const start = shownDay ?? editing?.start_date ?? (params.date && params.date >= today ? params.date : today);
-  const [t1] = useState(() => split(editing?.at_time ?? null, [9, 0, 'AM']));
-  const [t2] = useState(() => split(editing?.end_time ?? null, [10, 0, 'AM']));
+  // A new reminder for today starts at the next round hour; other days at 9 AM.
+  const [t1] = useState(() => {
+    if (editing?.at_time) return split(editing.at_time, [9, 0, 'AM']);
+    const now = new Date();
+    return start === today && now.getHours() < 23 ? split(fromMin((now.getHours() + 1) * 60), [9, 0, 'AM']) : split(null, [9, 0, 'AM']);
+  });
+  const [t2] = useState(() => (editing?.end_time ? split(editing.end_time, [10, 0, 'AM']) : (() => { const p = plusHour(t1[0], t1[1], t1[2]); return [p.h2, p.m2, p.ap2] as [number, number, AP]; })()));
   const [f, setF] = useState(() => ({
     title: editing?.title ?? '', who: editing ? group.map((r) => r.for_user) : [st.me!], date: start, month: start.slice(0, 7),
     allDay: editing?.all_day ?? false, mode: editing?.time_mode ?? 'once', every: editing?.every_min ?? 0,
@@ -94,7 +99,7 @@ export default function ReminderForm() {
   const save = async () => {
     if (!canSave) return;
     const input: ReminderInput = {
-      title: f.title.trim(), start_date: repeats && repeat !== 'never' && f.date === shownDay ? editing!.start_date : f.date, all_day: f.allDay, time_mode: f.allDay ? 'once' : f.mode,
+      title: f.title.trim(), start_date: repeats && f.date === shownDay && repeat === editing!.repeat && (repeat !== 'weekdays' || [...f.days].sort().join() === [...editing!.repeat_days].sort().join()) ? editing!.start_date : f.date, all_day: f.allDay, time_mode: f.allDay ? 'once' : f.mode,
       at_time: f.allDay ? null : join(f.h, f.m, f.ap), end_time: !f.allDay && f.mode === 'between' ? join(f.h2, f.m2, f.ap2) : null,
       every_min: !f.allDay && f.mode === 'between' && f.every ? f.every : null, repeat, repeat_days: repeat === 'weekdays' ? f.days : [],
       alerts_min: f.alerts, location: f.location.trim() || null, notes: f.notes.trim() || null,
@@ -106,7 +111,7 @@ export default function ReminderForm() {
     if (editing) {
       for (const r of group) {
         if (!mine && r.for_user !== st.me) continue;
-        if (f.who.includes(r.for_user)) e = e ?? (await st.updateReminder(r.id, input));
+        if (f.who.includes(r.for_user)) { const err = await st.updateReminder(r.id, input); e = e ?? err; }
         else st.deleteReminder(r.id, true); // taken off this reminder
       }
       if (!e && extra.length) e = await st.createReminder(input, extra);
@@ -115,7 +120,11 @@ export default function ReminderForm() {
     toast(editing ? (extra.length ? `Updated, and sent to ${extra.length} more` : 'Reminder updated: ' + input.title) : f.who.length > 1 ? `${f.who.length} reminders set: ${input.title}` : 'Reminder set: ' + input.title);
     router.back();
   };
-  const del = () => { if (!editing) return; const g = mine ? group : group.filter((r) => r.for_user === st.me); g.forEach((r) => st.deleteReminder(r.id, true)); toast('Deleted: ' + editing.title, () => g.forEach((r) => st.deleteReminder(r.id, false))); router.back(); };
+  const delCopies = () => (mine ? group : group.filter((r) => r.for_user === st.me));
+  const del = () => { if (!editing) return; const g = delCopies(); g.forEach((r) => st.deleteReminder(r.id, true)); toast('Deleted: ' + editing.title, () => g.forEach((r) => st.deleteReminder(r.id, false))); router.back(); };
+  // A repeating reminder: remove just the day it was opened from.
+  const delDay = () => { if (!editing || !shownDay) return; const g = delCopies(), day = shownDay; g.forEach((r) => st.logAction(r.id, day, null, 'deleted')); toast('Deleted for this day: ' + editing.title, () => g.forEach((r) => st.logAction(r.id, day, null, 'undone'))); router.back(); };
+  const [askDel, setAskDel] = useState(false);
 
   const BG = '#F2F4F5';
   const tile = (d: string, bg: string) => <View style={[s.tile, { backgroundColor: bg }]}><Icon d={d} size={17} color="#FFFFFF" width={2.2} /></View>;
@@ -212,7 +221,17 @@ export default function ReminderForm() {
           </View>
         </View>
 
-        {editing ? <View style={{ marginTop: 22 }}><Button label="Delete reminder" kind="danger" onPress={del} /></View> : null}
+        {editing ? (
+          <View style={{ marginTop: 22, gap: 10 }}>
+            {repeats && askDel ? (
+              <>
+                <Button label="Delete this day only" kind="danger" onPress={delDay} />
+                <Button label="Delete all days" kind="danger" onPress={del} />
+                <Button label="Keep it" kind="outline" onPress={() => setAskDel(false)} />
+              </>
+            ) : <Button label="Delete reminder" kind="danger" onPress={repeats ? () => setAskDel(true) : del} />}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
