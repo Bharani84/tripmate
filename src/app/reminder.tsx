@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore, ReminderInput } from '../lib/store';
 import { dateKey, parseDate, repeatLabel, RepeatKind, toMin } from '../lib/recurrence';
 import { Calendar } from '../ui/Calendar';
-import { TimeWheels } from '../ui/Wheel';
+import { SingleWheel, TimeWheels } from '../ui/Wheel';
 import { Avatar, Button, Chip, Switch } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/Toast';
@@ -25,6 +25,9 @@ const split = (t: string | null, fallback: [number, number, AP]): [number, numbe
 const join = (h: number, m: number, ap: AP) => `${String((h % 12) + (ap === 'PM' ? 12 : 0)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 const label = (h: number, m: number, ap: AP) => `${h}:${String(m).padStart(2, '0')} ${ap}`;
 
+type RepOpt = 'never' | 'daily' | 'weekdays' | 'weekend' | 'custom' | 'monthly' | 'yearly';
+const REP_OPTS: [RepOpt, string][] = [['never', 'Never'], ['daily', 'Every day'], ['weekdays', 'Mon to Fri'], ['weekend', 'Weekends'], ['custom', 'Pick days'], ['monthly', 'Every month'], ['yearly', 'Every year']];
+
 export default function ReminderForm() {
   const st = useStore(), router = useRouter(), toast = useToast(), insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; date?: string }>();
@@ -40,20 +43,27 @@ export default function ReminderForm() {
     days: editing?.repeat === 'weekdays' ? editing.repeat_days : [] as number[],
     rep: (editing?.repeat === 'monthly' || editing?.repeat === 'yearly' ? editing.repeat : '') as '' | 'monthly' | 'yearly',
     alerts: editing?.alerts_min ?? [5, 60], location: editing?.location ?? '', notes: editing?.notes ?? '',
-    open: null as null | 'date' | 'time' | 'time2' | 'alert' | 'more',
+    open: null as null | 'date' | 'time' | 'time2' | 'alert' | 'more' | 'repeat',
+    custom: false,
   }));
   const u = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const tog = (k: NonNullable<typeof f.open>) => u({ open: f.open === k ? null : k });
 
   const repeat: RepeatKind = f.rep || (f.days.length ? 'weekdays' : 'never');
-  const repText = repeatLabel({ repeat, repeat_days: f.days });
+  const ds = [...f.days].sort().join();
+  const repOpt: RepOpt = f.rep === 'monthly' ? 'monthly' : f.rep === 'yearly' ? 'yearly' : f.custom ? 'custom'
+    : ds === '0,1,2,3,4,5,6' ? 'daily' : ds === '1,2,3,4,5' ? 'weekdays' : ds === '0,6' ? 'weekend' : f.days.length ? 'custom' : 'never';
+  const pickRep = (k: RepOpt) => u(
+    k === 'monthly' || k === 'yearly' ? { rep: k, days: [], custom: false }
+    : k === 'custom' ? { rep: '', custom: true, days: repOpt === 'custom' ? f.days : [parseDate(f.date).getDay()] }
+    : { rep: '', custom: false, days: k === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : k === 'weekdays' ? [1, 2, 3, 4, 5] : k === 'weekend' ? [0, 6] : [] });
+  const repText = repOpt === 'custom' && !f.days.length ? 'Pick days' : repeatLabel({ repeat, repeat_days: f.days });
   const win = toMin(join(f.h2, f.m2, f.ap2)) - toMin(join(f.h, f.m, f.ap));
   const bad = f.mode === 'between' && !f.allDay && win <= 0;
   const everyText = EVERY.find(([n]) => n === f.every)?.[1] ?? `${f.every} min`;
   const canSave = !!f.title.trim() && !bad;
   const d = parseDate(f.date);
   const dateText = (f.date === today ? 'Today, ' : '') + `${WD[d.getDay()]} ${MS[d.getMonth()]} ${d.getDate()}`;
-  const allDays = !f.rep && f.days.length === 7;
   const others = useMemo(() => st.people, [st.people]);
 
   const save = async () => {
@@ -88,7 +98,7 @@ export default function ReminderForm() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         <View style={s.card}>
           <View style={s.row}><Text style={s.rowLabel}>Title</Text><TextInput value={f.title} onChangeText={(v) => u({ title: v })} placeholder="What to remind?" placeholderTextColor={C.muted} style={s.input} autoFocus={!editing} /></View>
-          <View style={[s.rowTop, { padding: 16, paddingTop: 10, gap: 8 }]}>
+          {others.length > 1 ? <View style={[s.rowTop, { padding: 16, paddingTop: 10, gap: 8 }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.rowLabel}>For</Text><Text style={{ fontFamily: F.bold, color: C.accent }}>{f.who.length > 1 ? `${f.who.length} people` : st.personName(f.who[0])}</Text></View>
             {editing ? null : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -100,7 +110,7 @@ export default function ReminderForm() {
                   </Pressable>); })}
               </View>
             )}
-          </View>
+          </View> : null}
         </View>
 
         <View style={s.card}>
@@ -144,19 +154,17 @@ export default function ReminderForm() {
         </View>
 
         <View style={s.card}>
-          <View style={s.row}><Text style={[s.rowLabel, { flex: 1 }]}>Repeat</Text><Text style={{ fontFamily: F.semibold, color: repText === 'Never' ? C.muted : C.accent }}>{repText}</Text></View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 }}>
-            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => { const on = !f.rep && f.days.includes(i); return (
-              <Pressable key={i} accessibilityLabel={'Every ' + WD[i]} accessibilityState={{ selected: on }} onPress={() => u({ rep: '', days: on ? f.days.filter((x) => x !== i) : (f.rep ? [] : f.days).concat(i) })}
-                style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: on ? C.accent : C.pill, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: F.bold, color: on ? '#FFFFFF' : C.text }}>{l}</Text>
-              </Pressable>); })}
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 16, paddingTop: 12 }}>
-            <Chip label="Every day" on={allDays} onPress={() => u({ rep: '', days: allDays ? [] : [0, 1, 2, 3, 4, 5, 6] })} />
-            <Chip label="Every month" on={f.rep === 'monthly'} onPress={() => u({ rep: f.rep === 'monthly' ? '' : 'monthly', days: [] })} />
-            <Chip label="Every year" on={f.rep === 'yearly'} onPress={() => u({ rep: f.rep === 'yearly' ? '' : 'yearly', days: [] })} />
-          </View>
+          {row('Repeat', repText, () => tog('repeat'), f.open === 'repeat', true)}
+          {f.open === 'repeat' ? <SingleWheel label="Repeat" values={REP_OPTS.map(([k]) => k)} value={repOpt} format={(k) => REP_OPTS.find(([x]) => x === k)![1]} onChange={pickRep} /> : null}
+          {repOpt === 'custom' ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.divider }}>
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => { const on = f.days.includes(i); return (
+                <Pressable key={i} accessibilityLabel={'Every ' + WD[i]} accessibilityState={{ selected: on }} onPress={() => u({ days: on ? f.days.filter((x) => x !== i) : f.days.concat(i) })}
+                  style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: on ? C.accent : C.pill, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontFamily: F.bold, color: on ? '#FFFFFF' : C.text }}>{l}</Text>
+                </Pressable>); })}
+            </View>
+          ) : null}
         </View>
 
         <View style={s.card}>

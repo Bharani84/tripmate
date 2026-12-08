@@ -1,4 +1,5 @@
-import { ReactNode, useRef, useState } from 'react';
+import { ReactNode, useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { C, F, ICON } from '../theme';
 import { Icon } from './Icon';
@@ -61,24 +62,40 @@ export function Pill({ text }: { text: string }) {
   return <View style={s.pill}><Text style={s.pillText}>{text}</Text></View>;
 }
 
-/** A row you can swipe left to delete. */
+/** Swipe left to show a Delete button. Nothing is deleted until the button is tapped. */
+const REVEAL = 92;
 export function SwipeRow({ children, onDelete }: { children: ReactNode; onDelete: () => void }) {
   const x = useRef(new Animated.Value(0)).current;
+  const base = useRef(0);
+  const [open, setOpen] = useState(false);
+  const snap = (to: number) => { base.current = to; setOpen(to !== 0); Animated.spring(x, { toValue: to, useNativeDriver: false, bounciness: 0, speed: 20 }).start(); };
   const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-    onPanResponderMove: (_e, g) => x.setValue(Math.min(0, g.dx)),
-    onPanResponderRelease: (_e, g) => {
-      if (g.dx < -90) Animated.timing(x, { toValue: -500, duration: 160, useNativeDriver: false }).start(() => { onDelete(); x.setValue(0); });
-      else Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
-    },
-    onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: false }).start(),
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onPanResponderMove: (_e, g) => x.setValue(Math.max(-REVEAL - 20, Math.min(0, base.current + g.dx))),
+    onPanResponderRelease: (_e, g) => snap(base.current + g.dx < -REVEAL / 2 ? -REVEAL : 0),
+    onPanResponderTerminate: () => snap(base.current),
   })).current;
   return (
     <View style={{ overflow: 'hidden' }}>
-      <View style={s.swipeBg}><Icon d={ICON.trash} size={16} color="#FFFFFF" width={2.4} /><Text style={s.swipeText}>Delete</Text></View>
-      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: C.card }}>{children}</Animated.View>
+      <View style={s.swipeBg}>
+        <Pressable onPress={() => { snap(0); onDelete(); }} accessibilityRole="button" accessibilityLabel="Delete" disabled={!open}
+          style={{ width: REVEAL, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+          <Icon d={ICON.trash} size={18} color="#FFFFFF" width={2.4} /><Text style={s.swipeText}>Delete</Text>
+        </Pressable>
+      </View>
+      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: C.card }}>
+        {children}
+        {open ? <Pressable onPress={() => snap(0)} accessibilityLabel="Close" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} /> : null}
+      </Animated.View>
     </View>
   );
+}
+
+/** Ids ticked during this visit to a screen. They stay where they are (crossed out) until you leave the screen. */
+export function useStay() {
+  const [ids, setIds] = useState<string[]>([]);
+  useFocusEffect(useCallback(() => () => setIds([]), []));
+  return { has: (id: string) => ids.includes(id), add: (id: string) => setIds((v) => (v.includes(id) ? v : v.concat(id))) };
 }
 
 export function AddRow({ label, onPress, square }: { label: string; onPress: () => void; square?: boolean }) {
@@ -150,7 +167,7 @@ const s = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderBottomWidth: 1, borderBottomColor: C.divider },
   pill: { height: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: C.pill, justifyContent: 'center' },
   pillText: { fontFamily: F.heavy, fontSize: 12, color: C.accent },
-  swipeBg: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: C.danger, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, paddingRight: 18 },
+  swipeBg: { position: 'absolute', top: 0, right: 0, bottom: 0, width: REVEAL + 40, paddingLeft: 40, backgroundColor: C.danger, flexDirection: 'row', justifyContent: 'flex-end' },
   swipeText: { fontFamily: F.heavy, fontSize: 13, color: '#FFFFFF' },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, borderBottomWidth: 1, borderBottomColor: C.divider },
   fold: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },

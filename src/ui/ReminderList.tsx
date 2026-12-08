@@ -4,7 +4,7 @@ import { useStore } from '../lib/store';
 import { isRepeating, itemsForDate, Occurrence, timeText, windowText } from '../lib/recurrence';
 import { C } from '../theme';
 import { useToast } from './Toast';
-import { Fold, Pill, SwipeRow, T, Tick } from './kit';
+import { Fold, Pill, SwipeRow, T, Tick, useStay } from './kit';
 import { ICON } from '../theme';
 
 /** Who/when line under a reminder title. */
@@ -26,10 +26,10 @@ export function useDayItems(date: string) {
   return itemsForDate(st.reminders, st.log, date, (r) => r.status === 'accepted' || (r.status === 'pending' && r.created_by === st.me && r.for_user !== st.me));
 }
 
-function Row({ o, sub }: { o: Occurrence; sub: string }) {
+function Row({ o, sub, onTick }: { o: Occurrence; sub: string; onTick?: () => void }) {
   const st = useStore(), router = useRouter(), toast = useToast();
   const r = o.reminder;
-  const toggle = () => st.logAction(r.id, o.date, null, o.done ? 'undone' : 'done');
+  const toggle = () => { if (!o.done) onTick?.(); st.logAction(r.id, o.date, null, o.done ? 'undone' : 'done'); };
   const edit = () => (r.created_by === st.me ? router.push({ pathname: '/reminder', params: { id: r.id } }) : toast(`${st.personName(r.created_by)} made this one, so only they can change it.`));
   const remove = () => {
     if (isRepeating(r)) { st.logAction(r.id, o.date, null, 'deleted'); toast('Deleted for this day: ' + r.title, () => st.logAction(r.id, o.date, null, 'undone')); }
@@ -54,10 +54,12 @@ function Row({ o, sub }: { o: Occurrence; sub: string }) {
 export function ReminderList({ date, emptyText }: { date: string; emptyText?: string }) {
   const st = useStore(), sub = useSubLine();
   const items = useDayItems(date);
-  const open = items.filter((o) => !o.done && !o.deleted), done = items.filter((o) => o.done && !o.deleted), del = items.filter((o) => o.deleted);
+  const stay = useStay(), key = (o: Occurrence) => o.reminder.id + '@' + o.date;
+  // Just-ticked items stay in place (crossed out) until you leave the screen, so you can see what happened and untick.
+  const open = items.filter((o) => !o.deleted && (!o.done || stay.has(key(o)))), done = items.filter((o) => o.done && !o.deleted && !stay.has(key(o))), del = items.filter((o) => o.deleted);
   return (
     <View>
-      {open.map((o) => <Row key={o.reminder.id} o={o} sub={sub(o)} />)}
+      {open.map((o) => <Row key={o.reminder.id} o={o} sub={sub(o)} onTick={() => stay.add(key(o))} />)}
       {!open.length && emptyText ? <Text style={[T.sub, { paddingVertical: 14, fontSize: 14 }]}>{emptyText}</Text> : null}
       <Fold label="Completed" count={done.length}>{done.map((o) => <Row key={o.reminder.id} o={o} sub={sub(o)} />)}</Fold>
       <Fold label="Deleted" count={del.length} icon={ICON.trash}>

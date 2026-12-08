@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../ui/Screen';
-import { Avatar, Button, Card, CardHeader, Tick, T } from '../../ui/kit';
+import { Avatar, Button, Card, CardHeader, Fold, Tick, T, useStay } from '../../ui/kit';
+import { ShopRow } from '../../ui/ShopRow';
 import { ReminderList, useDayItems } from '../../ui/ReminderList';
 import { useToast } from '../../ui/Toast';
 import { Icon } from '../../ui/Icon';
@@ -76,7 +77,10 @@ export default function Home() {
   const today = dateKey(now), tom = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
   const items = useDayItems(today).filter((o) => !o.deleted);
   const add = (date: string) => router.push({ pathname: '/reminder', params: { date } });
+  const stay = useStay();
   const buy = st.shopping.filter((b) => !b.deleted_at && !b.bought);
+  const shown = st.shopping.filter((b) => !b.deleted_at && (!b.bought || stay.has(b.id)));
+  const bought = st.shopping.filter((b) => !b.deleted_at && b.bought && !stay.has(b.id));
   return (
     <Screen title="Tripmate" icon={ICON.home}>
       {st.demo ? <Text style={[T.sub, { textAlign: 'center' }]}>Demo mode · sample family data</Text> : null}
@@ -92,13 +96,10 @@ export default function Home() {
       </Card>
       <Card>
         <CardHeader title="Shopping" note={`${buy.length} left`} onNote={() => router.push('/shopping')} onAdd={() => router.push({ pathname: '/add-item', params: {} })} addLabel="Add shopping item" />
-        {buy.slice(0, 5).map((b) => (
-          <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 52, borderBottomWidth: 1, borderBottomColor: C.divider }}>
-            <Tick square on={b.bought} onPress={() => st.toggleShop(b.id)} label={`Bought ${b.name}`} />
-            <View style={{ flex: 1 }}><Text style={T.body}>{b.name}</Text><Text style={T.sub}>{b.shop}</Text></View>
-          </View>
-        ))}
-        {!buy.length ? <Text style={[T.sub, { paddingVertical: 14, fontSize: 14 }]}>Nothing to buy. Tap + to add.</Text> : null}
+        {shown.slice(0, 6).map((b) => <ShopRow key={b.id} b={b} showShop onTick={() => stay.add(b.id)} />)}
+        {shown.length > 6 ? <Text onPress={() => router.push('/shopping')} style={[T.note, { paddingVertical: 12 }]}>See all {shown.length} items</Text> : null}
+        {!shown.length ? <Text style={[T.sub, { paddingVertical: 14, fontSize: 14 }]}>Nothing to buy. Tap + to add.</Text> : null}
+        <Fold label="Completed" count={bought.length}>{bought.map((b) => <ShopRow key={b.id} b={b} showShop />)}</Fold>
       </Card>
     </Screen>
   );
