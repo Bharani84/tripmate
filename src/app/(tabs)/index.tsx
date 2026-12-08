@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../ui/Screen';
 import { Avatar, Button, T, useStay } from '../../ui/kit';
-import { Sheet, SheetHead, PeopleKey } from '../../ui/Sheet';
+import { Sheet, SheetHead } from '../../ui/Sheet';
 import { Timeline, groupOcc } from '../../ui/Timeline';
 import { useDayItems } from '../../ui/ReminderList';
 import { ShopRow } from '../../ui/ShopRow';
@@ -63,7 +63,6 @@ export default function Home() {
       <Inbox />
       <Sheet tone={R}>
         <SheetHead tone={R} icon={ICON.rem} title="Reminders" note={left ? `${left} left` : undefined} onAdd={() => router.push({ pathname: '/reminder', params: { date: today } })} addLabel="Add reminder" onPress={() => router.push('/reminders')} />
-        <PeopleKey />
         <Timeline date={today} bg={R.bg} emptyText="Nothing left for today. Tap + to add." />
       </Sheet>
       <Sheet tone={B}>
