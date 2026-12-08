@@ -32,19 +32,22 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
   // The time to show, and whether it's still to come / already missed.
   const info = (o: Occurrence) => {
     const r = o.reminder, mins = fireMins(r), times = fireTimes(r);
-    if (r.all_day || !mins.length) return { label: 'All day', min: -1, missed: false };
+    if (r.all_day || !mins.length) return { label: 'All day', min: -1, at: -1, missed: false };
     const pend = mins.map((m, i) => ({ m, t: times[i] })).filter((x) => !o.handled.has(x.t));
     const up = date === today ? pend.find((x) => x.m >= nowMin) : pend[0];
     const show = up ?? pend[pend.length - 1] ?? { m: mins[0], t: times[0] };
     const missed = !o.done && (date < today || (date === today && !up));
-    return { label: short(show.t), min: date === today && up ? up.m : -1, missed };
+    return { label: short(show.t), min: date === today && up ? up.m : -1, at: show.m, missed };
   };
   // A group stays in the main list while any copy is open (or was just ticked).
   const all = items.filter((o) => !o.deleted);
   const groups = groupOcc(all);
-  const shownG = groups.filter((g) => g.some((o) => !o.done || stay.has(key(o))));
-  const doneG = groups.filter((g) => !shownG.includes(g));
+  const shownG0 = groups.filter((g) => g.some((o) => !o.done || stay.has(key(o))));
+  const doneG = groups.filter((g) => !shownG0.includes(g));
   const infos = new Map(shown.map((o) => [key(o), info(o)]));
+  // Today: what's coming up first, soonest on top; then all-day; then what's already passed, latest first.
+  const rank = (g: Occurrence[]) => { const x = infos.get(key(g[0])) ?? info(g[0]); return x.min >= 0 ? [0, x.min] : x.at < 0 ? [1, 0] : [2, -x.at]; };
+  const shownG = date === today ? [...shownG0].sort((a, b) => { const p = rank(a), q = rank(b); return p[0] - q[0] || p[1] - q[1]; }) : shownG0;
   const next = date === today ? shown.filter((o) => !o.done && infos.get(key(o))!.min >= 0).sort((a, b) => infos.get(key(a))!.min - infos.get(key(b))!.min)[0] : undefined;
 
   const tickGroup = (g: Occurrence[]) => {
@@ -77,7 +80,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
 
   const row = (g: Occurrence[], i: number, list: Occurrence[][], folded = false) => {
     const o = g.find((x) => !x.done) ?? g[0];
-    const r = o.reminder, inf = folded ? info(o) : infos.get(key(o)) ?? info(o), isNext = !!next && g.some((x) => key(x) === key(next));
+    const r = o.reminder, inf = folded ? info(o) : infos.get(key(o)) ?? info(o), isNext = !!next && g.some((x) => !x.done && infos.get(key(x))?.min === infos.get(key(next))!.min);
     const gDone = g.every((x) => x.done);
     const pc = st.personColor(r.for_user), last = i === list.length - 1;
     const tc = gDone ? C.muted : isNext ? pc : inf.missed ? RED : C.sub;
