@@ -4,22 +4,30 @@ import { C, F } from '../theme';
 
 const H = 36;
 
-/** iPhone-alarm style rolling column. Scroll, or tap a value. */
-export function Wheel<V extends string | number>({ values, value, onChange, format = String, label, width = 72 }: { values: V[]; value: V; onChange: (v: V) => void; format?: (v: V) => string; label: string; width?: number }) {
+/** iPhone-alarm style rolling column. Scroll, or tap a value. With `loop`, it wraps round (12 comes after 1, 00 after 59). */
+export function Wheel<V extends string | number>({ values, value, onChange, format = String, label, width = 72, loop = false }: { values: V[]; value: V; onChange: (v: V) => void; format?: (v: V) => string; label: string; width?: number; loop?: boolean }) {
   const ref = useRef<ScrollViewInstance>(null);
-  const idx = Math.max(0, values.indexOf(value));
+  const len = values.length, copies = loop ? (len < 20 ? 9 : 5) : 1, mid = Math.floor(copies / 2) * len;
+  const rows = Array.from({ length: copies * len }, (_, i) => values[i % len]);
+  const idx = Math.max(0, values.indexOf(value)), at = mid + idx;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => { ref.current?.scrollTo({ y: idx * H, animated: false }); }, [idx]);
-  const settle = (y: number) => { const i = Math.max(0, Math.min(values.length - 1, Math.round(y / H))); if (values[i] !== value) onChange(values[i]); ref.current?.scrollTo({ y: i * H, animated: true }); };
+  useEffect(() => { ref.current?.scrollTo({ y: at * H, animated: false }); }, [at]);
+  const settle = (y: number) => {
+    const i = Math.max(0, Math.min(rows.length - 1, Math.round(y / H))), v = rows[i];
+    if (v !== value) onChange(v);
+    // Looping: jump back to the middle copy (it looks the same), so there's always more to scroll.
+    if (loop) ref.current?.scrollTo({ y: (mid + (i % len)) * H, animated: false });
+    else ref.current?.scrollTo({ y: i * H, animated: true });
+  };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const y = e.nativeEvent.contentOffset.y; clearTimeout(timer.current); timer.current = setTimeout(() => settle(y), 140); };
   return (
     <View style={{ width, height: H * 5 }} accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: format(value) }}>
       <ScrollView ref={ref} showsVerticalScrollIndicator={false} snapToInterval={H} decelerationRate="fast" onScroll={onScroll} scrollEventThrottle={32}
         contentContainerStyle={{ paddingVertical: H * 2 }}>
-        {values.map((v, i) => {
-          const d = Math.abs(i - idx);
+        {rows.map((v, i) => {
+          const d = Math.abs(i - at);
           return (
-            <Pressable key={String(v)} onPress={() => onChange(v)} style={{ height: H, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable key={i} onPress={() => onChange(v)} style={{ height: H, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontFamily: F.semibold, fontSize: d === 0 ? 22 : d === 1 ? 18 : 15, color: d === 0 ? C.text : C.muted, opacity: d === 0 ? 1 : d === 1 ? 0.75 : 0.4 }}>{format(v)}</Text>
             </Pressable>
           );
@@ -33,8 +41,8 @@ export function TimeWheels({ h, m, ap, onChange }: { h: number; m: number; ap: '
   return (
     <View style={{ height: H * 5, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, borderTopWidth: 1, borderTopColor: '#EEF0F1' }}>
       <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, top: H * 2, height: H, borderRadius: 10, backgroundColor: '#F1F4F5' }} />
-      <Wheel label="Hour" values={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]} value={h} onChange={(v) => onChange(v, m, ap)} />
-      <Wheel label="Minute" values={Array.from({ length: 60 }, (_, i) => i)} value={m} format={(v) => String(v).padStart(2, '0')} onChange={(v) => onChange(h, v, ap)} />
+      <Wheel loop label="Hour" values={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]} value={h} onChange={(v) => onChange(v, m, ap)} />
+      <Wheel loop label="Minute" values={Array.from({ length: 60 }, (_, i) => i)} value={m} format={(v) => String(v).padStart(2, '0')} onChange={(v) => onChange(h, v, ap)} />
       <Wheel label="AM or PM" values={['AM', 'PM'] as ('AM' | 'PM')[]} value={ap} onChange={(v) => onChange(h, m, v)} />
     </View>
   );
