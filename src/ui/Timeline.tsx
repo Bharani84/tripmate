@@ -85,10 +85,10 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
     const r = t[0].reminder;
     if (isRepeating(r)) {
       t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'deleted'));
-      toast('Deleted for this day: ' + r.title, () => t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'undone')));
+      toast('Cleared for this day: ' + r.title, () => t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'undone')));
     } else {
       t.forEach((o) => st.deleteReminder(o.reminder.id, true));
-      toast('Deleted: ' + r.title, () => t.forEach((o) => st.deleteReminder(o.reminder.id, false)));
+      toast('Cleared: ' + r.title, () => t.forEach((o) => st.deleteReminder(o.reminder.id, false)));
     }
   };
 
@@ -108,7 +108,7 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
       const upcoming = !gDone && inf.min >= 0;
       const timeColor = gDone ? C.muted : inf.missed ? RED : C.text;
       return (
-        <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
+        <SwipeRow key={groupKey(o)} bg={bg} onClear={() => removeGroup(g)}>
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 46, gap: 14 }}>
             <Pressable onPress={() => tickGroup(g)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: gDone }} accessibilityLabel={`Mark ${r.title} done`}>
               {/* Round tick: grey ring when it's just for me, coloured ring when it's shared with others. */}
@@ -134,7 +134,7 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
       );
     }
     return (
-      <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
+      <SwipeRow key={groupKey(o)} bg={bg} onClear={() => removeGroup(g)}>
         <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: 46 }}>
           <Text style={{ width: 70, textAlign: 'right', paddingTop: 12, fontFamily: F.semibold, fontSize: 14, color: tc }}>{inf.label}</Text>
           <View style={{ width: 44, alignItems: 'center' }}>
@@ -174,7 +174,7 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
       {showFolds ? (
         <>
           <Fold label="Done" count={doneG.length}>{doneG.map((g, i) => row(g, i, doneG, true))}</Fold>
-          <Fold label="Deleted" count={del.length} icon={ICON.trash}>
+          <Fold label="Cleared" count={del.length} icon={ICON.clear}>
             {del.map((o) => (
               <View key={key(o)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingLeft: 12 }}>
                 <Text style={{ flex: 1, fontFamily: F.medium, fontSize: 15, color: C.muted }}>{o.reminder.title}</Text>
