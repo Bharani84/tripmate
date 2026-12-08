@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { PanResponder, Pressable, Text, View } from 'react-native';
+import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 import { C, F, ICON } from '../theme';
 import { Icon } from './Icon';
 import { dateKey } from '../lib/recurrence';
@@ -17,11 +17,27 @@ export function Calendar({ month, selected, onPick, onMonth, count, noPast, onTo
   const shift = (n: number) => { const d = new Date(y, m - 1 + n, 1); onMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); };
   // Swipe up for the next month, down for the one before (like the iPhone calendar).
   const shiftRef = useRef(shift); shiftRef.current = shift;
+  // The month follows the finger, then slides out and the next one slides in.
+  const drag = useRef(new Animated.Value(0)).current;
+  const D = 240;
+  const back = () => Animated.spring(drag, { toValue: 0, useNativeDriver: false, speed: 24, bounciness: 4 }).start();
   const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 18 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
-    onPanResponderTerminationRequest: () => true,
-    onPanResponderRelease: (_, g) => { if (g.dy < -40) shiftRef.current(1); else if (g.dy > 40) shiftRef.current(-1); },
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_, g) => drag.setValue(g.dy),
+    onPanResponderTerminate: (_, g) => end(g),
+    onPanResponderRelease: (_, g) => end(g),
   })).current;
+  function end(g: { dy: number; vy: number }) {
+    {
+      const dir = g.dy < -35 || g.vy < -0.3 ? 1 : g.dy > 35 || g.vy > 0.3 ? -1 : 0;
+      if (!dir) return back();
+      Animated.timing(drag, { toValue: -dir * D, duration: 110, useNativeDriver: false }).start(() => {
+        shiftRef.current(dir); drag.setValue(dir * D);
+        Animated.timing(drag, { toValue: 0, duration: 170, useNativeDriver: false }).start();
+      });
+    }
+  }
   const nav = (d: string, n: number, label: string) => (
     <Pressable onPress={() => shift(n)} accessibilityLabel={label} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: plain ? C.card : 'transparent', borderWidth: plain ? 0 : 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ transform: [{ scaleX: n < 0 ? -1 : 1 }] }}><Icon d={d} size={16} color={plain ? C.sub : C.text} width={2.6} /></View>
@@ -38,7 +54,8 @@ export function Calendar({ month, selected, onPick, onMonth, count, noPast, onTo
       <View style={{ flexDirection: 'row' }}>
         {WD.map((l, i) => <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: F.bold, fontSize: 11, color: plain ? C.muted : i === 0 ? C.sunday : i === 6 ? C.saturday : C.muted }}>{l}</Text>)}
       </View>
-      <View {...pan.panHandlers} style={{ flexDirection: 'row', flexWrap: 'wrap', touchAction: 'pan-x' } as object}>
+      <View {...pan.panHandlers} style={{ overflow: 'hidden', touchAction: 'pan-x' } as object}>
+      <Animated.View style={{ flexDirection: 'row', flexWrap: 'wrap', transform: [{ translateY: drag }], opacity: drag.interpolate({ inputRange: [-D, 0, D], outputRange: [0, 1, 0], extrapolate: 'clamp' }) }}>
         {cells.map((k, i) => {
           if (!k) return <View key={i} style={{ width: '14.2857%', height: count ? 50 : 44 }} />;
           const on = k === selected, isT = k === today, past = k < today, dis = noPast && past, n = count ? count(k) : 0;
@@ -51,6 +68,7 @@ export function Calendar({ month, selected, onPick, onMonth, count, noPast, onTo
             </Pressable>
           );
         })}
+      </Animated.View>
       </View>
     </View>
   );

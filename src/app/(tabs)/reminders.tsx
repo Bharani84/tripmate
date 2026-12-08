@@ -22,7 +22,7 @@ export default function Reminders() {
   const setView = (v: 'cal' | 'list') => { setViewRaw(v); try { localStorage.setItem('tm-rem-view', v); } catch {} };
   const [sel, setSel] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [span, setSpan] = useState(30);
+  const [more, setMore] = useState(10);
   // Opened from Home's "Coming up": jump to that day.
   const { date: want } = useLocalSearchParams<{ date?: string }>();
   useEffect(() => { if (want) { setView('cal'); setSel(want); setMonth(want.slice(0, 7)); } }, [want]);
@@ -41,29 +41,41 @@ export default function Reminders() {
     );
   };
   const menu = <ViewMenu value={view} onChange={setView} color={K.fg} options={[['cal', 'Month', ICON.month], ['list', 'List', ICON.list]]} />;
-  const upcoming = Array.from({ length: span }, (_, i) => dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i))).filter((k) => left(k) > 0);
+  // List: the next days that have something on them (up to a year ahead), a few at a time.
+  const upcoming: string[] = [];
+  if (view === 'list') for (let i = 0; i < 366 && upcoming.length <= more; i++) { const k = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)); if (left(k) > 0) upcoming.push(k); }
+  const shown = upcoming.slice(0, more), hasMore = upcoming.length > more;
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const monthName = (k: string) => `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`;
   return (
-    <Screen title="Reminders" subtitle={view === 'cal' ? 'Tap a day, swipe up or down for other months' : 'Every day that has something planned'}>
+    <Screen title="Reminders" subtitle={view === 'cal' ? 'Tap a day, swipe up or down for other months' : 'Coming up, soonest first'}>
       {view === 'cal' ? (
         <>
           <Sheet tone={K} style={{ paddingTop: 6 }}>
-            <Calendar plain accent={K.fg} month={month} selected={sel} onPick={setSel} onMonth={setMonth} count={left} arrows={false} right={menu} onTitle={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
+            <Calendar plain accent={K.fg} month={month} selected={sel} onPick={setSel} onMonth={setMonth} arrows={false} right={menu} onTitle={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
           </Sheet>
           {day(sel, true)}
         </>
       ) : (
         <>
-          <Sheet tone={K} style={{ paddingVertical: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
-              <Text style={{ flex: 1, fontFamily: F.bold, fontSize: 17, color: C.text }}>Next {span} days</Text>
-              {menu}
+          {shown.map((d, i) => (
+            <View key={d} style={{ gap: 10 }}>
+              {/* Month name above the first day of each month, with the view button on the first. */}
+              {i === 0 || d.slice(0, 7) !== shown[i - 1].slice(0, 7) ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, paddingTop: i ? 8 : 0 }}>
+                  <Text style={{ flex: 1, fontFamily: F.bold, fontSize: 17, color: C.text }}>{monthName(d)}</Text>
+                  {i === 0 ? menu : null}
+                </View>
+              ) : null}
+              {day(d, false)}
             </View>
-          </Sheet>
-          {upcoming.length === 0 ? <Text style={{ fontFamily: F.medium, fontSize: 15, color: C.sub, paddingHorizontal: 22 }}>Nothing coming up in the next {span} days.</Text> : null}
-          {upcoming.map((d) => day(d, false))}
-          <Pressable onPress={() => setSpan(span + 30)} style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 20, backgroundColor: '#F1F3F4' }}>
-            <Text style={{ fontFamily: F.semibold, fontSize: 14, color: C.text }}>Show the next 30 days</Text>
-          </Pressable>
+          ))}
+          {!shown.length ? <View style={{ alignItems: 'flex-end', paddingHorizontal: 22 }}>{menu}</View> : null}
+          {hasMore ? (
+            <Pressable onPress={() => setMore(more + 10)} accessibilityRole="button" style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 20, backgroundColor: '#F1F3F4' }}>
+              <Text style={{ fontFamily: F.semibold, fontSize: 14, color: C.text }}>Show more</Text>
+            </Pressable>
+          ) : null}
         </>
       )}
     </Screen>
