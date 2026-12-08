@@ -3,6 +3,8 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useStore } from '../lib/store';
 import { mergeItems, splitItems } from '../lib/items';
+import { splitSpoken } from '../lib/speech';
+import { useDictation } from '../lib/useDictation';
 import { Button, Chip, T } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { C, F } from '../theme';
@@ -10,11 +12,13 @@ import { SHOPS } from '../lib/shops';
 
 const PLUS = 'M12 5v14M5 12h14';
 const CROSS = 'M6 6l12 12M18 6L6 18';
+const MIC = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3';
 
 export default function AddItem() {
   const st = useStore(), router = useRouter();
   const p = useLocalSearchParams<{ shop?: string }>();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [name, setName] = useState('');
   const [list, setList] = useState<string[]>([]);
   // Built-in shops, then any custom shop already used in this circle, then the one the user came from.
@@ -39,26 +43,36 @@ export default function AddItem() {
   };
   // A pasted list with line breaks goes straight into the list.
   const change = (t: string) => { if (/\n/.test(t)) { setList((l) => mergeItems(l, splitItems(t))); setName(''); } else setName(t); };
-  const save = () => { if (!all.length) return; st.addShops(all, shop); router.back(); };
+  // Voice: each phrase (the browser closes one at every pause) is split into products and queued.
+  const mic = useDictation((text) => setList((l) => mergeItems(l, splitSpoken(text))));
+  const save = () => { mic.stop(); if (!all.length) return; st.addShops(all, shop); router.back(); };
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, padding: 20, paddingTop: 28, gap: 16 }}>
       <Text style={{ fontFamily: F.bold, fontSize: 22, color: C.text }}>Add shopping items</Text>
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput ref={input} value={name} onChangeText={change} onSubmitEditing={push} submitBehavior="submit" returnKeyType="next"
-            autoFocus placeholder="e.g. Milk" placeholderTextColor={C.muted}
-            style={{ flex: 1, outlineWidth: 0, height: 52, borderRadius: 14, borderWidth: 2, borderColor: C.accent, backgroundColor: C.card, paddingHorizontal: 14, fontFamily: F.semibold, fontSize: 17, color: C.text }} />
+          <TextInput ref={input} value={mic.on ? mic.live : name} onChangeText={change} onSubmitEditing={push} submitBehavior="submit" returnKeyType="next"
+            autoFocus={!mic.on} editable={!mic.on} placeholder={mic.on ? 'Listening… say your items' : 'e.g. Milk'} placeholderTextColor={mic.on ? C.danger : C.muted}
+            style={{ flex: 1, minWidth: 0, outlineWidth: 0, height: 52, borderRadius: 14, borderWidth: 2, borderColor: mic.on ? C.danger : C.accent, backgroundColor: C.card, paddingHorizontal: 14, fontFamily: F.semibold, fontSize: 17, color: mic.on ? C.sub : C.text }} />
+          {mic.supported ? (
+            <Pressable onPress={mic.toggle} accessibilityRole="button" accessibilityLabel={mic.on ? 'Stop listening' : 'Say your items'}
+              style={{ width: 52, height: 52, borderRadius: 14, borderWidth: 2, borderColor: mic.on ? C.danger : C.accent, backgroundColor: mic.on ? C.danger : C.card, alignItems: 'center', justifyContent: 'center' }}>
+              {mic.on ? <View style={{ width: 16, height: 16, borderRadius: 3, backgroundColor: '#FFFFFF' }} /> : <Icon d={MIC} color={C.accent} size={22} width={2.4} />}
+            </Pressable>
+          ) : null}
           <Pressable onPress={push} disabled={!name.trim()} accessibilityRole="button" accessibilityLabel="Add to list"
             style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', opacity: name.trim() ? 1 : 0.5 }}>
             <Icon d={PLUS} color="#FFFFFF" size={22} width={2.6} />
           </Pressable>
         </View>
-        <Text style={T.sub}>Press Enter after each item, or type several separated by commas.</Text>
+        {mic.error ? <Text style={[T.sub, { color: C.danger }]}>{mic.error}</Text>
+          : mic.on ? <Text style={T.sub}>Say them one after another, like "milk eggs 2 kg rice tomato sauce". Tap the red button when you're done.</Text>
+          : <Text style={T.sub}>{mic.supported ? 'Press Enter after each item, type several with commas, or tap the mic and say them.' : 'Press Enter after each item, or type several separated by commas.'}</Text>}
       </View>
 
       {list.length > 0 && (
-        <ScrollView style={{ flexGrow: 0, maxHeight: 260 }} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroller} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })} style={{ flexGrow: 0, maxHeight: 260 }} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
           {list.map((x) => (
             <View key={x.toLowerCase()} style={{ flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: 12, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line, paddingLeft: 14 }}>
               <Text style={[T.label, { flex: 1 }]} numberOfLines={1}>{x}</Text>
