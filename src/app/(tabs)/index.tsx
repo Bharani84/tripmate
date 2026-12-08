@@ -11,7 +11,7 @@ import { useToast } from '../../ui/Toast';
 import { Icon } from '../../ui/Icon';
 import { useStore } from '../../lib/store';
 import { useNow } from '../../lib/useNow';
-import { dateKey, repeatLabel, timeLabel } from '../../lib/recurrence';
+import { dateKey, itemsForDate, repeatLabel, timeLabel } from '../../lib/recurrence';
 import { C, F, ICON, SHEET } from '../../theme';
 
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -54,6 +54,17 @@ export default function Home() {
   const st = useStore(), router = useRouter(), now = useNow(), stay = useStay();
   const today = dateKey(now);
   const left = groupOcc(useDayItems(today).filter((o) => !o.done && !o.deleted)).length;
+  // Nothing left today: bring forward the next day that has something on it.
+  const ahead = (() => {
+    if (left) return null;
+    const shows = (r: { status: string; for_user: string }) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me);
+    for (let i = 1; i <= 60; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), k = dateKey(d);
+      if (itemsForDate(st.reminders, st.log, k, shows).some((o) => !o.done && !o.deleted))
+        return { k, label: i === 1 ? 'Tomorrow' : `${WD[d.getDay()]}, ${MN[d.getMonth()]} ${d.getDate()}` };
+    }
+    return null;
+  })();
   const buy = st.shopping.filter((b) => !b.deleted_at && !b.bought);
   const shown = st.shopping.filter((b) => !b.deleted_at && (!b.bought || stay.has(b.id)));
   const R = SHEET.rem, B = SHEET.buy;
@@ -63,7 +74,16 @@ export default function Home() {
       <Inbox />
       <Sheet tone={R}>
         <SheetHead tone={R} icon={ICON.rem} title="Reminders" note={left ? `${left} left` : undefined} onAdd={() => router.push({ pathname: '/reminder', params: { date: today } })} addLabel="Add reminder" onPress={() => router.push('/reminders')} />
-        <Timeline date={today} bg={R.bg} emptyText="Nothing left for today. Tap + to add." />
+        <Timeline date={today} bg={R.bg} emptyText={ahead ? 'Nothing left for today.' : 'Nothing left for today. Tap + to add.'} />
+        {ahead ? (
+          <>
+            <Pressable onPress={() => router.push({ pathname: '/reminders', params: { date: ahead.k } })} accessibilityRole="button"
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, paddingBottom: 2 }}>
+              <Text style={{ fontFamily: F.bold, fontSize: 16, color: R.fg }}>Coming up {ahead.label === 'Tomorrow' ? 'tomorrow' : 'on ' + ahead.label}</Text>
+            </Pressable>
+            <Timeline date={ahead.k} bg={R.bg} />
+          </>
+        ) : null}
       </Sheet>
       <Sheet tone={B}>
         <SheetHead tone={B} icon={ICON.buy} title="Shopping" note={buy.length ? `${buy.length} left` : undefined} onAdd={() => router.push({ pathname: '/add-item', params: {} })} addLabel="Add shopping item" onPress={() => router.push('/shopping')} />

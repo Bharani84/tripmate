@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../../ui/Screen';
 import { Sheet, SheetHead, Segment } from '../../ui/Sheet';
 import { Calendar } from '../../ui/Calendar';
@@ -19,6 +19,9 @@ export default function Reminders() {
   const [sel, setSel] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [span, setSpan] = useState(30);
+  // Opened from Home's "Coming up": jump to that day.
+  const { date: want } = useLocalSearchParams<{ date?: string }>();
+  useEffect(() => { if (want) { setView('cal'); setSel(want); setMonth(want.slice(0, 7)); } }, [want]);
   const label = (k: string) => (k === today ? 'Today' : k === tom ? 'Tomorrow' : `${WD[parseDate(k).getDay()]}, ${MS[parseDate(k).getMonth()]} ${parseDate(k).getDate()}`);
   const shows = (r: { status: string; created_by: string; for_user: string }) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me);
   const left = (k: string) => groupOcc(itemsForDate(st.reminders, st.log, k, shows).filter((o) => !o.done && !o.deleted)).length;
