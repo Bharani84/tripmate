@@ -47,7 +47,7 @@ export default function Reminders() {
       {view === 'cal' ? (
         <>
           <Sheet tone={K} style={{ paddingTop: 6 }}>
-            <Calendar plain accent={K.fg} month={month} selected={sel} onPick={setSel} onMonth={setMonth} count={left} arrows={false} right={menu} onTitle={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
+            <Calendar plain accent={K.fg} month={month} selected={sel} onPick={setSel} onMonth={setMonth} arrows={false} right={menu} onTitle={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
           </Sheet>
           {day(sel, true)}
         </>
