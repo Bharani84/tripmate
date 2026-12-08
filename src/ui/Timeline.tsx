@@ -7,11 +7,13 @@ import { useToast } from './Toast';
 import { useDayItems } from './ReminderList';
 import { useStore } from '../lib/store';
 import { useNow } from '../lib/useNow';
-import { dateKey, fireMins, fireTimes, isOvernight, isRepeating, Occurrence, timeLabel, toMin } from '../lib/recurrence';
+import { carriedOver, dateKey, fireMins, fireTimes, isOvernight, isRepeating, Occurrence, Reminder, ringTick, timeLabel } from '../lib/recurrence';
 
 const RED = '#C2453A';
 /** One reminder sent to several people is stored as one copy per person; show it as one row. */
-export const groupKey = (o: Occurrence) => { const r = o.reminder; return [r.created_by, r.title, o.date, r.all_day, r.at_time, r.end_time, r.every_min, r.repeat, r.repeat_days.join()].join('|'); };
+/** Copies made together share a group id. Older rows (before group ids) are matched by what they say. */
+export const remKey = (r: Reminder) => r.group_id ?? [r.created_by, r.title, r.start_date, r.all_day, r.at_time, r.end_time, r.every_min, r.repeat, r.repeat_days.join()].join('|');
+export const groupKey = (o: Occurrence) => remKey(o.reminder) + '@' + o.date;
 export function groupOcc(list: Occurrence[]): Occurrence[][] {
   const m = new Map<string, Occurrence[]>();
   for (const o of list) { const k = groupKey(o); m.set(k, (m.get(k) ?? []).concat(o)); }
@@ -25,14 +27,18 @@ const soon = (d: number) => (d <= 0 ? 'now' : d < 60 ? `in ${d} min` : `in ${Mat
 export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg: string; showFolds?: boolean; emptyText?: string }) {
   const st = useStore(), router = useRouter(), toast = useToast(), now = useNow(), stay = useStay();
   const today = dateKey(now), nowMin = now.getHours() * 60 + now.getMinutes();
-  const items = useDayItems(date);
+  const day = useDayItems(date);
+  // After midnight, last night's 10 PM to 6 AM window is still ringing: show it on today too.
+  const items = date === today ? day.concat(carriedOver(st.reminders, st.log, date, nowMin, (r) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me))) : day;
+  // Minutes to add to an occurrence's own clock to place it on this day (-1440 for last night's window).
+  const off = (o: Occurrence) => (o.date < date ? -1440 : 0);
   const key = (o: Occurrence) => o.reminder.id + '@' + o.date;
   const shown = items.filter((o) => !o.deleted && (!o.done || stay.has(key(o))));
   const del = items.filter((o) => o.deleted);
 
   // The time to show, and whether it's still to come / already missed.
   const info = (o: Occurrence) => {
-    const r = o.reminder, mins = fireMins(r), times = fireTimes(r);
+    const r = o.reminder, times = fireTimes(r), mins = fireMins(r).map((m) => m + off(o));
     if (r.all_day || !mins.length) return { label: 'All day', min: -1, at: -1, missed: false };
     const pend = mins.map((m, i) => ({ m, t: times[i] })).filter((x) => !o.handled.has(x.t));
     const up = date === today ? pend.find((x) => x.m >= nowMin) : pend[0];
@@ -51,32 +57,42 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
   const shownG = date === today ? [...shownG0].sort((a, b) => { const p = rank(a), q = rank(b); return p[0] - q[0] || p[1] - q[1]; }) : shownG0;
   const next = date === today ? shown.filter((o) => !o.done && infos.get(key(o))!.min >= 0).sort((a, b) => infos.get(key(a))!.min - infos.get(key(b))!.min)[0] : undefined;
 
+  // Copies I may act on: all of them if I set it up, otherwise only my own.
+  const mineIn = (g: Occurrence[]) => (g[0].reminder.created_by === st.me ? g : g.filter((o) => o.reminder.for_user === st.me));
   const tickGroup = (g: Occurrence[]) => {
-    const allDone = g.every((o) => o.done);
-    g.forEach((o) => { if (allDone || !o.done) tick(o, g.length > 1); });
+    const t = mineIn(g); if (!t.length) return;
+    const allDone = t.every((o) => o.done);
+    t.forEach((o) => { if (allDone || !o.done) tick(o, t.length > 1); });
   };
   const tick = (o: Occurrence, quiet = false) => {
     const r = o.reminder;
     if (o.done) return st.logAction(r.id, o.date, null, 'undone');
     stay.add(key(o));
-    const times = fireTimes(r), pend = times.filter((t) => !o.handled.has(t));
-    if (times.length > 1 && pend.length > 1) {
-      const t = (date === today ? pend.find((x) => toMin(x) >= nowMin - 1) : undefined) ?? pend[0];
-      st.logAction(r.id, o.date, t, 'done');
-      if (!quiet) toast(`Done for ${short(t)}`, () => st.logAction(r.id, o.date, t, 'undone'));
-    } else st.logAction(r.id, o.date, null, 'done');
+    const pend = fireTimes(r).filter((t) => !o.handled.has(t));
+    // Rings several times: tick the ring that just went off; earlier unticked rings count as skipped.
+    const pick = pend.length > 1 && date >= today ? ringTick(r, o.handled, date === today ? nowMin - off(o) : null) : null;
+    if (!pick) return st.logAction(r.id, o.date, null, 'done');
+    pick.skip.forEach((t) => st.logAction(r.id, o.date, t, 'skipped'));
+    st.logAction(r.id, o.date, pick.done, 'done');
+    if (!quiet) toast(`Done for ${short(pick.done)}`, () => [pick.done, ...pick.skip].forEach((t) => st.logAction(r.id, o.date, t, 'undone')));
   };
+  // Opens the reminder. Someone else's reminder opens too (to see notes, place and who else has it);
+  // the screen only lets me change my own copy.
   const editGroup = (g: Occurrence[]) => {
     const o = g.find((x) => x.reminder.for_user === st.me) ?? g[0];
-    if (o.reminder.created_by !== st.me) return edit(o);
     router.push({ pathname: '/reminder', params: { id: o.reminder.id, ids: g.map((x) => x.reminder.id).join(','), on: o.date } });
   };
-  const removeGroup = (g: Occurrence[]) => g.forEach((o) => remove(o));
-  const edit = (o: Occurrence) => (o.reminder.created_by === st.me ? router.push({ pathname: '/reminder', params: { id: o.reminder.id } }) : toast(`${st.personName(o.reminder.created_by)} made this one, so only they can change it.`));
-  const remove = (o: Occurrence) => {
-    const r = o.reminder;
-    if (isRepeating(r)) { st.logAction(r.id, o.date, null, 'deleted'); toast('Deleted for this day: ' + r.title, () => st.logAction(r.id, o.date, null, 'undone')); }
-    else { st.deleteReminder(r.id, true); toast('Deleted: ' + r.title, () => st.deleteReminder(r.id, false)); }
+  // Swipe: a repeating reminder goes for this day only; a one-off goes. Someone else's reminder: only my copy.
+  const removeGroup = (g: Occurrence[]) => {
+    const t = mineIn(g); if (!t.length) return;
+    const r = t[0].reminder;
+    if (isRepeating(r)) {
+      t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'deleted'));
+      toast('Deleted for this day: ' + r.title, () => t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'undone')));
+    } else {
+      t.forEach((o) => st.deleteReminder(o.reminder.id, true));
+      toast('Deleted: ' + r.title, () => t.forEach((o) => st.deleteReminder(o.reminder.id, false)));
+    }
   };
 
   const row = (g: Occurrence[], i: number, list: Occurrence[][], folded = false) => {
@@ -85,7 +101,8 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const gDone = g.every((x) => x.done);
     const pc = st.personColor(r.for_user), last = i === list.length - 1;
     const tc = gDone ? C.muted : isNext ? pc : inf.missed ? RED : C.sub;
-    const extra = r.status === 'pending' ? 'waiting' : '';
+    const waiting = g.filter((x) => x.reminder.status === 'pending').map((x) => st.personName(x.reminder.for_user).split(' ')[0]);
+    const extra = waiting.length ? `waiting for ${waiting.join(', ')}` : '';
     // A window ("between") shows when it starts and finishes.
     const span = r.time_mode === 'between' && !r.all_day && r.at_time && r.end_time
       ? `${tight(r.at_time)} to ${tight(r.end_time)}${isOvernight(r) ? ' next day' : ''}${r.every_min ? `, every ${r.every_min >= 60 ? r.every_min / 60 + ' h' : r.every_min + ' min'}` : ''}` : '';

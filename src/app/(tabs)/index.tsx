@@ -21,10 +21,19 @@ function Inbox() {
   const st = useStore(), toast = useToast();
   const [always, setAlways] = useState<Record<string, boolean>>({});
   const items = st.reminders.filter((r) => r.status === 'pending' && r.for_user === st.me && r.created_by !== st.me);
-  if (!items.length) return null;
+  // Reminders I sent that someone said no to. "OK" clears the notice (removes that person's copy).
+  const noes = st.reminders.filter((r) => r.status === 'declined' && r.created_by === st.me && r.for_user !== st.me && !r.deleted_at);
+  if (!items.length && !noes.length) return null;
   return (
     <Sheet tone={SHEET.inbox}>
-      <SheetHead tone={SHEET.inbox} icon={ICON.inbox} title="New for you" note={`${items.length} waiting`} />
+      <SheetHead tone={SHEET.inbox} icon={ICON.inbox} title={items.length ? 'New for you' : 'Replies'} note={items.length ? `${items.length} waiting` : undefined} />
+      {noes.map((r) => (
+        <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
+          <Avatar name={st.personName(r.for_user)} color={st.personColor(r.for_user)} size={36} />
+          <View style={{ flex: 1 }}><Text style={T.title}>{r.title}</Text><Text style={T.sub}>{st.personName(r.for_user)} said no</Text></View>
+          <Button label="OK" kind="outline" onPress={() => st.deleteReminder(r.id, true)} />
+        </View>
+      ))}
       {items.map((r) => {
         const from = st.personName(r.created_by), on = !!always[r.id];
         const tomK = dateKey(new Date(Date.now() + 864e5));

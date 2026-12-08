@@ -71,3 +71,55 @@ test('overnight window runs past midnight and rings the next morning', () => {
   assert.deepEqual(rings.map((x) => x.at.getHours()), [0, 3, 6]);
   assert.equal(rings[0].at.getDate(), 8);
 });
+
+// ---- Dec 8 bug audit ----
+import { carriedOver, ringTick, plannedAlerts } from './recurrence.ts';
+const w = { ...base, end_time: '11:00' };
+const L = (on_date, fire_time, action, i = 0) => ({ reminder_id: 'r1', on_date, fire_time, action, created_at: '2026-12-08T10:00:0' + i });
+test('reopen a "between" reminder after ticking every ring', () => {
+  const log = [L('2026-12-08','09:00','done',1), L('2026-12-08','10:00','done',2), L('2026-12-08','11:00','done',3)];
+  assert.equal(occurrence(w, '2026-12-08', log).done, true);
+  const o = occurrence(w, '2026-12-08', [...log, L('2026-12-08', null, 'undone', 4)]);
+  assert.equal(o.done, false); assert.equal(o.handled.size, 0);
+});
+test('restoring a deleted day keeps it done if it was done', () => {
+  const once = { ...w, time_mode: 'once', end_time: null, every_min: null };
+  const log = [L('2026-12-08', null, 'done', 1), L('2026-12-08', null, 'deleted', 2)];
+  assert.equal(occurrence(once, '2026-12-08', log).deleted, true);
+  const o = occurrence(once, '2026-12-08', [...log, L('2026-12-08', null, 'undone', 3)]);
+  assert.equal(o.deleted, false); assert.equal(o.done, true);
+  // and a second undone reopens it
+  assert.equal(occurrence(once, '2026-12-08', [...log, L('2026-12-08', null, 'undone', 3), L('2026-12-08', null, 'undone', 4)]).done, false);
+});
+test('Mon-Fri repeat started on a Saturday starts on Monday', () => {
+  const r = { ...base, start_date: '2026-12-12', repeat_days: [1,2,3,4,5] };
+  assert.equal(occursOn(r, '2026-12-12'), false);
+  assert.equal(occursOn(r, '2026-12-14'), true);
+});
+test('monthly on the 31st falls on the last day of short months; Feb 29 yearly on Feb 28', () => {
+  const r = { ...base, start_date: '2026-12-31', repeat: 'monthly', repeat_days: [] };
+  assert.deepEqual(['2027-01-31','2027-02-28','2027-03-31','2027-04-30','2027-04-29'].map((d) => occursOn(r, d)), [true, true, true, true, false]);
+  const y = { ...base, start_date: '2028-02-29', repeat: 'yearly', repeat_days: [] };
+  assert.equal(occursOn(y, '2029-02-28'), true); assert.equal(occursOn(y, '2032-02-29'), true); assert.equal(occursOn(y, '2032-02-28'), false);
+});
+test("last night's overnight window is carried onto today while it still rings", () => {
+  const r = { ...base, at_time: '22:00', end_time: '06:00', repeat: 'never', repeat_days: [] };
+  assert.equal(carriedOver([r], [], '2026-12-08', 120).length, 1);
+  assert.equal(carriedOver([r], [], '2026-12-08', 7 * 60).length, 0); // after 6 AM it's over
+  assert.equal(carriedOver([{ ...r, end_time: '23:00' }], [], '2026-12-08', 120).length, 0); // not overnight
+});
+test('tapping an hourly reminder ticks the ring that just went off, earlier ones skipped', () => {
+  assert.deepEqual(ringTick(w, new Set(), 10 * 60 + 43), { done: '10:00', skip: ['09:00'] });
+  assert.deepEqual(ringTick(w, new Set(['09:00']), 10 * 60 + 43), { done: '10:00', skip: [] });
+  assert.deepEqual(ringTick(w, new Set(), 8 * 60), { done: '09:00', skip: [] });       // before the first ring
+  assert.deepEqual(ringTick(w, new Set(), 10 * 60 + 57), { done: '11:00', skip: ['09:00', '10:00'] }); // 3 min before
+  assert.deepEqual(ringTick(w, new Set(), null), { done: '09:00', skip: [] });         // another day
+  assert.equal(ringTick(w, new Set(['09:00', '10:00', '11:00']), 600), null);
+});
+test('alerts: one at the ring time plus the chosen minutes before, none for hourly rings', () => {
+  const r = { ...once, id: 'a', for_user: 'L', at_time: '18:00', alerts_min: [5, 60] };
+  const a = plannedAlerts([r, w], [], new Date(2026, 11, 7, 16, 30), 'L');
+  assert.deepEqual(a.filter((x) => x.key.startsWith('a|')).map((x) => new Date(x.at).getHours() + ':' + new Date(x.at).getMinutes()), ['18:0', '17:55', '17:0']);
+  assert.ok(a.filter((x) => x.key.startsWith('r1|')).every((x) => x.key.endsWith('|0')));
+  assert.equal(plannedAlerts([r], [], new Date(2026, 11, 7, 18, 1), 'L').filter((x) => x.key.includes('2026-12-07')).length, 0); // already past
+});

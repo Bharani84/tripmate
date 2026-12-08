@@ -5,6 +5,7 @@ import { Avatar, Button, Switch, T } from '../../ui/kit';
 import { Sheet, SheetHead } from '../../ui/Sheet';
 import { useToast } from '../../ui/Toast';
 import { useStore } from '../../lib/store';
+import { useAlertPermission } from '../../lib/alerts';
 import { C, F, ICON } from '../../theme';
 
 const N = { bg: '#F4F5F6', fg: '#3A4550', tile: '#E6E9EC' };
@@ -17,6 +18,7 @@ export default function Settings() {
   const [code, setCode] = useState('');
   const [link, setLink] = useState<string | null>(null);
   const others = st.people.filter((p) => p.id !== st.me);
+  const [alerts, turnOn] = useAlertPermission();
 
   const invite = async () => {
     const c = await st.createInvite(); if (!c) { toast('Could not make a link. Try again.'); return; }
@@ -68,6 +70,17 @@ export default function Settings() {
             </View>
           );
         }) : <Text style={[T.sub, { paddingVertical: 12, fontSize: 14 }]}>Nobody yet. Share the invite link above.</Text>}
+      </Sheet>
+
+      <Sheet tone={N}>
+        <SheetHead tone={N} title="Alerts on this phone" />
+        <Text style={[T.sub, { paddingTop: 10 }]}>
+          {alerts === 'on' ? 'On. Reminders pop up at their time while Tripmate is open (it can be in the background).'
+            : alerts === 'blocked' ? 'Blocked in your browser settings. Allow notifications for this site, then come back.'
+            : alerts === 'unsupported' ? 'This browser can’t show alerts. On iPhone, add Tripmate to the Home Screen first.'
+            : 'Turn on to get a pop-up when a reminder is due.'}
+        </Text>
+        {alerts === 'off' ? <Button label="Turn on alerts" onPress={turnOn} style={{ marginVertical: 12 }} /> : <View style={{ height: 12 }} />}
       </Sheet>
 
       <Sheet tone={N}>
