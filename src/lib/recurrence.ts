@@ -17,6 +17,7 @@ export interface Reminder {
   time_mode: TimeMode;
   at_time: string | null; // HH:MM
   end_time: string | null;
+  end_date?: string | null; // a window that runs to a later day (one-off reminders only)
   every_min: number | null;
   repeat: RepeatKind;
   repeat_days: number[]; // 0 = Sunday
@@ -54,9 +55,13 @@ export function timeLabel(t: string): string {
   return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? 'PM' : 'AM'}`;
 }
 
+const dayDiff = (a: string, b: string) => Math.round((+parseDate(b) - +parseDate(a)) / 864e5);
+/** A one-off "Until" window that ends on a later date: it shows on every day it covers. */
+export const isMultiDay = (r: Reminder) => !r.all_day && r.time_mode === 'between' && !!r.at_time && !!r.end_time && !!r.end_date && r.end_date > r.start_date;
 const daysIn = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
 export function occursOn(r: Reminder, date: string): boolean {
   if (r.deleted_at || date < r.start_date) return false;
+  if (isMultiDay(r)) return date <= r.end_date!;
   const d = parseDate(date), s = parseDate(r.start_date);
   switch (r.repeat) {
     // "Mon to Fri" started on a Saturday starts on the Monday.
@@ -71,10 +76,18 @@ export function occursOn(r: Reminder, date: string): boolean {
 
 /** Every ring of the day, as HH:MM. All-day reminders have none. */
 /** A "between" window whose end is earlier than its start runs past midnight (e.g. 9 PM to 6 AM). */
-export const isOvernight = (r: Reminder) => !r.all_day && r.time_mode === 'between' && !!r.at_time && !!r.end_time && toMin(r.end_time) < toMin(r.at_time);
+export const isOvernight = (r: Reminder) => !isMultiDay(r) && !r.all_day && r.time_mode === 'between' && !!r.at_time && !!r.end_time && toMin(r.end_time) < toMin(r.at_time);
 /** Minutes after midnight of the occurrence's day. Can go past 1440 for overnight windows. */
-export function fireMins(r: Reminder): number[] {
+export function fireMins(r: Reminder, date?: string): number[] {
   if (r.all_day || !r.at_time) return [];
+  if (isMultiDay(r) && date) {
+    // Count from the start; keep the rings that fall on this day.
+    const day = dayDiff(r.start_date, date), a = toMin(r.at_time), end = dayDiff(r.start_date, r.end_date!) * 1440 + toMin(r.end_time!);
+    if (!r.every_min) return day === 0 ? [a] : [];
+    const out: number[] = [];
+    for (let t = a; t <= end; t += r.every_min) if (t >= day * 1440 && t < (day + 1) * 1440) out.push(t - day * 1440);
+    return out;
+  }
   if (r.time_mode === 'once' || !r.end_time || !r.every_min) return [toMin(r.at_time)];
   const a = toMin(r.at_time), b = toMin(r.end_time) + (isOvernight(r) ? 1440 : 0);
   const out: number[] = [];
@@ -82,8 +95,8 @@ export function fireMins(r: Reminder): number[] {
   return out;
 }
 /** Clock times ("HH:MM") of each ring, in order. */
-export function fireTimes(r: Reminder): string[] {
-  return fireMins(r).map((m) => fromMin(m % 1440));
+export function fireTimes(r: Reminder, date?: string): string[] {
+  return fireMins(r, date).map((m) => fromMin(m % 1440));
 }
 
 export function occurrence(r: Reminder, date: string, log: LogEntry[]): Occurrence {
@@ -99,7 +112,7 @@ export function occurrence(r: Reminder, date: string, log: LogEntry[]): Occurren
     else dayAction = l.action;
   }
   const handled = new Set([...perFire].filter(([, a]) => a === 'done' || a === 'skipped').map(([t]) => t));
-  const fires = fireTimes(r);
+  const fires = fireTimes(r, date);
   const allFiresHandled = fires.length > 1 && fires.every((t) => handled.has(t));
   const lastFire = fires.length > 1 ? perFire.get(fires[fires.length - 1]) : undefined;
   return {
@@ -117,7 +130,7 @@ export function itemsForDate(rems: Reminder[], log: LogEntry[], date: string, sh
   return rems
     .filter((r) => show(r) && occursOn(r, date))
     .map((r) => occurrence(r, date, log))
-    .sort((a, b) => Number(a.done) - Number(b.done) || (fireTimes(a.reminder)[0] ?? '').localeCompare(fireTimes(b.reminder)[0] ?? ''));
+    .sort((a, b) => Number(a.done) - Number(b.done) || (fireTimes(a.reminder, a.date)[0] ?? '').localeCompare(fireTimes(b.reminder, b.date)[0] ?? ''));
 }
 
 /**
@@ -136,8 +149,8 @@ export function carriedOver(rems: Reminder[], log: LogEntry[], date: string, now
  * so they don't stay open forever. `nowMin` is minutes after midnight of the occurrence's day
  * (add 1440 when it is yesterday's overnight window); pass null for a day that isn't today.
  */
-export function ringTick(r: Reminder, handled: Set<string>, nowMin: number | null): { done: string; skip: string[] } | null {
-  const mins = fireMins(r), times = mins.map((m) => fromMin(m % 1440));
+export function ringTick(r: Reminder, handled: Set<string>, nowMin: number | null, date?: string): { done: string; skip: string[] } | null {
+  const mins = fireMins(r, date), times = mins.map((m) => fromMin(m % 1440));
   const open = mins.map((m, i) => ({ m, t: times[i] })).filter((x) => !handled.has(x.t));
   if (!open.length) return null;
   if (nowMin === null) return { done: open[0].t, skip: [] };
@@ -155,7 +168,7 @@ export function nextUp(rems: Reminder[], log: LogEntry[], now: Date, me?: string
     const k = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + shift));
     for (const occ of itemsForDate(rems, log, k)) {
       if (occ.done || occ.deleted || (me && occ.reminder.for_user !== me)) continue;
-      const mins = fireMins(occ.reminder), times = mins.map((m) => fromMin(m % 1440));
+      const mins = fireMins(occ.reminder, occ.date), times = mins.map((m) => fromMin(m % 1440));
       const i = mins.findIndex((m, j) => m + shift * 1440 >= nowMin && !occ.handled.has(times[j]));
       if (i < 0) continue;
       const inMin = mins[i] + shift * 1440 - nowMin;
@@ -175,7 +188,7 @@ export function upcomingRings(rems: Reminder[], log: LogEntry[], from: Date, me:
     const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i), k = dateKey(d);
     for (const occ of itemsForDate(rems.filter((r) => r.for_user === me), log, k)) {
       if (occ.done || occ.deleted) continue;
-      for (const m of fireMins(occ.reminder)) {
+      for (const m of fireMins(occ.reminder, occ.date)) {
         const t = fromMin(m % 1440);
         if (occ.handled.has(t)) continue;
         const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m);
@@ -204,6 +217,9 @@ export function plannedAlerts(rems: Reminder[], log: LogEntry[], now: Date, me: 
 }
 
 const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Wed, Dec 10" */
+export const shortDate = (k: string) => { const d = parseDate(k); return `${DAYN[d.getDay()]}, ${MONN[d.getMonth()]} ${d.getDate()}`; };
 export function repeatLabel(r: Pick<Reminder, 'repeat' | 'repeat_days'>): string {
   if (r.repeat === 'monthly') return 'Every month';
   if (r.repeat === 'yearly') return 'Every year';
@@ -227,7 +243,7 @@ export function windowText(r: Reminder): string {
 export function timeText(r: Reminder): string {
   if (r.all_day || !r.at_time) return 'All day';
   if (r.time_mode === 'between' && r.end_time) {
-    const win = `${timeLabel(r.at_time)} to ${timeLabel(r.end_time)}${isOvernight(r) ? ' next day' : ''}`;
+    const win = isMultiDay(r) ? `${timeLabel(r.at_time)} to ${shortDate(r.end_date!)}, ${timeLabel(r.end_time)}` : `${timeLabel(r.at_time)} to ${timeLabel(r.end_time)}${isOvernight(r) ? ' next day' : ''}`;
     if (!r.every_min) return win;
     return `${win}, every ${r.every_min >= 60 ? `${r.every_min / 60} h` : `${r.every_min} min`}`;
   }

@@ -123,3 +123,15 @@ test('alerts: one at the ring time plus the chosen minutes before, none for hour
   assert.ok(a.filter((x) => x.key.startsWith('r1|')).every((x) => x.key.endsWith('|0')));
   assert.equal(plannedAlerts([r], [], new Date(2026, 11, 7, 18, 1), 'L').filter((x) => x.key.includes('2026-12-07')).length, 0); // already past
 });
+
+test('until a later date: shows each day, rings across days', () => {
+  const r = { ...base, start_date: '2026-12-08', end_date: '2026-12-10', at_time: '22:00', end_time: '02:00', every_min: 180 };
+  assert.equal(occursOn(r, '2026-12-07'), false);
+  assert.equal(occursOn(r, '2026-12-09'), true);
+  assert.equal(occursOn(r, '2026-12-10'), true);
+  assert.equal(occursOn(r, '2026-12-11'), false);
+  assert.deepEqual(fireTimes(r, '2026-12-08'), ['22:00']);
+  assert.deepEqual(fireTimes(r, '2026-12-09'), ['01:00', '04:00', '07:00', '10:00', '13:00', '16:00', '19:00', '22:00']);
+  assert.deepEqual(fireTimes(r, '2026-12-10'), ['01:00']);
+  assert.deepEqual(fireTimes({ ...r, every_min: null }, '2026-12-09'), []);
+});

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore, ReminderInput } from '../lib/store';
-import { dateKey, fromMin, parseDate, repeatLabel, RepeatKind, toMin } from '../lib/recurrence';
+import { dateKey, fromMin, isOvernight, parseDate, repeatLabel, RepeatKind, shortDate, toMin } from '../lib/recurrence';
 import { Calendar } from '../ui/Calendar';
 import { SingleWheel, TimeWheels } from '../ui/Wheel';
 import { Avatar, Button, Chip, Switch } from '../ui/kit';
@@ -25,6 +25,7 @@ const split = (t: string | null, fallback: [number, number, AP]): [number, numbe
 const join = (h: number, m: number, ap: AP) => `${String((h % 12) + (ap === 'PM' ? 12 : 0)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 /** One hour after the given time, as To-wheel values. */
 const plusHour = (h: number, m: number, ap: AP) => { const [h2, m2, ap2] = split(fromMin((toMin(join(h, m, ap)) + 60) % 1440), [10, 0, 'AM']); return { h2, m2, ap2 }; };
+const addDays = (k: string, n: number) => { const d = parseDate(k); return dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
 const label = (h: number, m: number, ap: AP) => `${h}:${String(m).padStart(2, '0')} ${ap}`;
 
 type RepOpt = 'never' | 'daily' | 'weekdays' | 'weekend' | 'custom' | 'monthly' | 'yearly';
@@ -67,8 +68,10 @@ export default function ReminderForm() {
     days: editing?.repeat === 'weekdays' ? editing.repeat_days : [] as number[],
     rep: (editing?.repeat === 'monthly' || editing?.repeat === 'yearly' ? editing.repeat : '') as '' | 'monthly' | 'yearly',
     alerts: editing?.alerts_min ?? [5, 60], location: editing?.location ?? '', notes: editing?.notes ?? '',
-    open: null as null | 'date' | 'time' | 'time2' | 'alert' | 'more' | 'repeat' | 'every',
+    open: null as null | 'date' | 'time' | 'time2' | 'alert' | 'more' | 'repeat' | 'every' | 'enddate',
     custom: false,
+    // "Until" can end on a later day. Old overnight windows end the next day.
+    endDate: editing?.end_date ?? (editing && isOvernight(editing) ? addDays(start, 1) : start),
   }));
   const u = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const tog = (k: NonNullable<typeof f.open>) => u({ open: f.open === k ? null : k });
@@ -83,15 +86,22 @@ export default function ReminderForm() {
     : { rep: '', custom: false, days: k === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : k === 'weekdays' ? [1, 2, 3, 4, 5] : k === 'weekend' ? [0, 6] : [] });
   const repText = repOpt === 'custom' && !f.days.length ? 'Pick days' : repeatLabel({ repeat, repeat_days: f.days });
   // An end time earlier than the start means the window runs past midnight (night shift).
-  const raw = toMin(join(f.h2, f.m2, f.ap2)) - toMin(join(f.h, f.m, f.ap)), overnight = raw < 0, win = overnight ? raw + 1440 : raw;
+  // Repeating reminders: an end earlier than the start runs past midnight (night shift).
+  // One-off reminders: the end has its own date, so the window can run for days.
+  const oneOff = repeat === 'never';
+  const endDate = oneOff ? (f.endDate < f.date ? f.date : f.endDate) : f.date;
+  const days = Math.round((+parseDate(endDate) - +parseDate(f.date)) / 864e5);
+  const raw = toMin(join(f.h2, f.m2, f.ap2)) - toMin(join(f.h, f.m, f.ap)) + days * 1440;
+  const overnight = !oneOff && raw < 0, win = overnight ? raw + 1440 : raw;
+  const endText = oneOff ? (endDate === f.date ? label(f.h2, f.m2, f.ap2) : `${shortDate(endDate)}, ${label(f.h2, f.m2, f.ap2)}`) : `${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}`;
   // Moving From carries To along while To is still one hour after it (or would equal From).
   const moveFrom = (h: number, m: number, ap: AP) => {
     const p = plusHour(f.h, f.m, f.ap), follow = (p.h2 === f.h2 && p.m2 === f.m2 && p.ap2 === f.ap2) || (h === f.h2 && m === f.m2 && ap === f.ap2);
     u({ h, m, ap, ...(follow ? plusHour(h, m, ap) : {}) });
   };
-  const bad = f.mode === 'between' && !f.allDay && win === 0;
+  const bad = f.mode === 'between' && !f.allDay && (win === 0 || (oneOff && win < 0));
   const everyText = EVERY.find(([n]) => n === f.every)?.[1] ?? `${f.every} min`;
-  const canSave = !!f.title.trim() && !bad;
+  const canSave = !!f.title.trim() && (!mine || !bad);
   const d = parseDate(f.date);
   const dateText = (f.date === today ? 'Today, ' : '') + `${WD[d.getDay()]} ${MS[d.getMonth()]} ${d.getDate()}`;
   const others = useMemo(() => st.people, [st.people]);
@@ -104,6 +114,18 @@ export default function ReminderForm() {
       every_min: !f.allDay && f.mode === 'between' && f.every ? f.every : null, repeat, repeat_days: repeat === 'weekdays' ? f.days : [],
       alerts_min: f.alerts, location: f.location.trim() || null, notes: f.notes.trim() || null,
     };
+    // Store an end date only for a window that really runs into a later day (older apps ignore it).
+    const between = !f.allDay && f.mode === 'between';
+    const ed = between && oneOff && days > 0 ? endDate : null;
+    if (ed || editing?.end_date) input.end_date = ed;
+    if (editing?.group_id) input.group_id = editing.group_id;
+    // Someone else's reminder: only my alert times can change.
+    if (editing && !mine) {
+      const own = group.find((r) => r.for_user === st.me) ?? editing;
+      const err = await st.updateReminder(own.id, { alerts_min: f.alerts });
+      if (err) { toast('Could not save: ' + err); return; }
+      toast('Alerts updated'); router.back(); return;
+    }
     // Editing: update this one, and make a copy for anyone newly added.
     const had = group.map((r) => r.for_user);
     const extra = editing && mine ? f.who.filter((w) => !had.includes(w)) : [];
@@ -157,6 +179,8 @@ export default function ReminderForm() {
         <Pressable onPress={save} disabled={!canSave} accessibilityLabel="Save" style={[s.round, { backgroundColor: canSave ? C.accent : '#A9CFD1' }]}><Icon d={ICON.check} color="#FFFFFF" width={3} /></Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        {!mine && editing ? <Text style={[s.note, { marginTop: 0, marginBottom: 10 }]}>{st.personName(editing.created_by)} set this up. You can change your alerts.</Text> : null}
+        <View pointerEvents={mine ? 'auto' : 'none'} style={mine ? undefined : { opacity: 0.6 }}>
         <View style={s.card}>
           <TextInput value={f.title} onChangeText={(v) => u({ title: v })} placeholder="Title" placeholderTextColor="#B4BBC1" autoFocus={!editing}
             style={{ outlineWidth: 0, fontFamily: F.bold, fontSize: 24, color: C.text, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 }} />
@@ -167,19 +191,21 @@ export default function ReminderForm() {
         {head2('When')}
         <View style={s.card}>
           {line({ first: true, icon: [ICON.month, '#3E5C8A'], name: 'Date', sub: f.date === today ? 'Today' : undefined, onPress: () => tog('date'), open: f.open === 'date', right: pill(`${WD[d.getDay()]}, ${MS[d.getMonth()]} ${d.getDate()}`, f.open === 'date') })}
-          {f.open === 'date' ? <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Calendar month={f.month} selected={f.date} noPast onPick={(k) => u({ date: k, open: null })} onMonth={(mo) => u({ month: mo })} /></View> : null}
+          {f.open === 'date' ? <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Calendar month={f.month} selected={f.date} noPast onPick={(k) => u({ date: k, open: null, endDate: f.endDate <= f.date || f.endDate < k ? k : f.endDate })} onMonth={(mo) => u({ month: mo })} /></View> : null}
           {line({ icon: [ICON.clock, C.accent], name: between ? 'From' : 'Time', sub: timeOn ? label(f.h, f.m, f.ap) : 'All day', subMuted: !timeOn,
             onPress: timeOn ? () => tog('time') : setTime, open: f.open === 'time', right: <Switch on={timeOn} label="Time" onPress={setTime} /> })}
           {timeOn && f.open === 'time' ? <TimeWheels h={f.h} m={f.m} ap={f.ap} onChange={moveFrom} /> : null}
-          {timeOn ? line({ icon: [ICON.until, '#5B4FBB'], name: 'Until', sub: between ? `${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}` : 'Off, rings once', subMuted: !between,
+          {timeOn ? line({ icon: [ICON.until, '#5B4FBB'], name: 'Until', sub: between ? endText : 'Off, rings once', subMuted: !between,
             onPress: between ? () => tog('time2') : setUntil, open: f.open === 'time2', right: <Switch on={between} label="Until" onPress={setUntil} /> }) : null}
+          {timeOn && between && oneOff && (f.open === 'time2' || f.open === 'enddate') ? line({ indent: true, name: 'Ends on', onPress: () => tog('enddate'), open: f.open === 'enddate', right: pill(endDate === f.date ? 'Same day' : shortDate(endDate), f.open === 'enddate') }) : null}
+          {timeOn && between && f.open === 'enddate' ? <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Calendar month={f.month} selected={endDate} noPast onPick={(k) => u({ endDate: k < f.date ? f.date : k, open: 'time2' })} onMonth={(mo) => u({ month: mo })} /></View> : null}
           {timeOn && between && f.open === 'time2' ? <TimeWheels h={f.h2} m={f.m2} ap={f.ap2} onChange={(h2, m2, ap2) => u({ h2, m2, ap2 })} /> : null}
           {timeOn && between ? line({ indent: true, name: 'Every', onPress: () => tog('every'), open: f.open === 'every', right: pill(everyText, !!f.every) }) : null}
           {timeOn && between && f.open === 'every' ? <SingleWheel label="Every" values={EVERY.map(([n]) => n)} value={f.every} format={(n) => EVERY.find(([x]) => x === n)![1]} onChange={(n) => u({ every: n })} /> : null}
         </View>
         {timeOn && between ? (
           <Text style={[s.note, bad && { color: C.sunday }]}>
-            {bad ? 'Start and end can’t be the same time' : (f.every ? `Rings ${Math.floor(win / f.every) + 1} times, ` : `Rings at ${label(f.h, f.m, f.ap)}, runs `) + `${label(f.h, f.m, f.ap)} to ${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}`}
+            {bad ? (win < 0 ? 'Until has to be after the start' : 'Start and end can’t be the same time') : (f.every ? `Rings ${Math.floor(win / f.every) + 1} times, ` : "Runs ") + `${label(f.h, f.m, f.ap)} to ${endText}`}
           </Text>
         ) : null}
 
@@ -211,13 +237,14 @@ export default function ReminderForm() {
           </>
         ) : null}
 
+        </View>
         {head2('Options')}
         <View style={s.card}>
           {line({ first: true, icon: [ICON.rem, '#D14B4B'], name: 'Alert', onPress: () => tog('alert'), open: f.open === 'alert', right: value(alertText) })}
           {f.open === 'alert' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 16, paddingTop: 4 }}>{ALERTS.map(([n, l]) => <Chip key={n} label={l} on={f.alerts.includes(n)} onPress={() => u({ alerts: f.alerts.includes(n) ? f.alerts.filter((x) => x !== n) : f.alerts.concat(n) })} style={{ height: 36 }} />)}</View> : null}
           <View style={[s.row, s.rowTop]}>
             {tile(ICON.pin, '#3F8A2E')}
-            <TextInput value={f.location} onChangeText={(v) => u({ location: v })} placeholder="Location" placeholderTextColor="#B4BBC1" style={[s.input, { textAlign: 'left', fontFamily: F.medium }]} />
+            <TextInput value={f.location} onChangeText={(v) => u({ location: v })} placeholder="Location" placeholderTextColor="#B4BBC1" editable={mine} style={[s.input, { textAlign: 'left', fontFamily: F.medium }]} />
           </View>
         </View>
 

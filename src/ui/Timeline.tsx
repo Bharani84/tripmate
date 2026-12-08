@@ -7,7 +7,7 @@ import { useToast } from './Toast';
 import { useDayItems } from './ReminderList';
 import { useStore } from '../lib/store';
 import { useNow } from '../lib/useNow';
-import { carriedOver, dateKey, fireMins, fireTimes, isOvernight, isRepeating, Occurrence, Reminder, ringTick, timeLabel } from '../lib/recurrence';
+import { carriedOver, dateKey, fireMins, fireTimes, isMultiDay, isOvernight, shortDate, isRepeating, Occurrence, Reminder, ringTick, timeLabel } from '../lib/recurrence';
 
 const RED = '#C2453A';
 /** One reminder sent to several people is stored as one copy per person; show it as one row. */
@@ -38,7 +38,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
 
   // The time to show, and whether it's still to come / already missed.
   const info = (o: Occurrence) => {
-    const r = o.reminder, times = fireTimes(r), mins = fireMins(r).map((m) => m + off(o));
+    const r = o.reminder, times = fireTimes(r, o.date), mins = fireMins(r, o.date).map((m) => m + off(o));
     if (r.all_day || !mins.length) return { label: 'All day', min: -1, at: -1, missed: false };
     const pend = mins.map((m, i) => ({ m, t: times[i] })).filter((x) => !o.handled.has(x.t));
     const up = date === today ? pend.find((x) => x.m >= nowMin) : pend[0];
@@ -68,9 +68,9 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const r = o.reminder;
     if (o.done) return st.logAction(r.id, o.date, null, 'undone');
     stay.add(key(o));
-    const pend = fireTimes(r).filter((t) => !o.handled.has(t));
+    const pend = fireTimes(r, o.date).filter((t) => !o.handled.has(t));
     // Rings several times: tick the ring that just went off; earlier unticked rings count as skipped.
-    const pick = pend.length > 1 && date >= today ? ringTick(r, o.handled, date === today ? nowMin - off(o) : null) : null;
+    const pick = pend.length > 1 && date >= today ? ringTick(r, o.handled, date === today ? nowMin - off(o) : null, o.date) : null;
     if (!pick) return st.logAction(r.id, o.date, null, 'done');
     pick.skip.forEach((t) => st.logAction(r.id, o.date, t, 'skipped'));
     st.logAction(r.id, o.date, pick.done, 'done');
@@ -105,7 +105,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const extra = waiting.length ? `waiting for ${waiting.join(', ')}` : '';
     // A window ("between") shows when it starts and finishes.
     const span = r.time_mode === 'between' && !r.all_day && r.at_time && r.end_time
-      ? `${tight(r.at_time)} to ${tight(r.end_time)}${isOvernight(r) ? ' next day' : ''}${r.every_min ? `, every ${r.every_min >= 60 ? r.every_min / 60 + ' h' : r.every_min + ' min'}` : ''}` : '';
+      ? (isMultiDay(r) ? `${r.start_date === o.date ? '' : shortDate(r.start_date).slice(5) + ', '}${tight(r.at_time)} to ${r.end_date === o.date ? '' : shortDate(r.end_date!).slice(5) + ', '}${tight(r.end_time)}` : `${tight(r.at_time)} to ${tight(r.end_time)}${isOvernight(r) ? ' next day' : ''}`) + `${r.every_min ? `, every ${r.every_min >= 60 ? r.every_min / 60 + ' h' : r.every_min + ' min'}` : ''}` : '';
     return (
       <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
         <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: 46 }}>
