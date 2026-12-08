@@ -5,7 +5,7 @@ import { Screen } from '../../ui/Screen';
 import { Avatar, Button, T, useStay } from '../../ui/kit';
 import { Sheet, SheetHead } from '../../ui/Sheet';
 import { Timeline, groupOcc } from '../../ui/Timeline';
-import { useDayItems } from '../../ui/ReminderList';
+import { forMe, useDayItems } from '../../ui/ReminderList';
 import { ShopRow } from '../../ui/ShopRow';
 import { useToast } from '../../ui/Toast';
 import { Icon } from '../../ui/Icon';
@@ -69,7 +69,7 @@ export default function Home() {
     const shows = (r: { status: string; for_user: string }) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me);
     for (let i = 1; i <= 60; i++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), k = dateKey(d);
-      if (itemsForDate(st.reminders, st.log, k, shows).some((o) => !o.done && !o.deleted))
+      if (forMe(itemsForDate(st.reminders, st.log, k, shows), st.me).some((o) => !o.done && !o.deleted))
         return { k, label: i === 1 ? 'Tomorrow' : `${WD[d.getDay()]}, ${MN[d.getMonth()]} ${d.getDate()}` };
     }
     return null;

@@ -4,7 +4,7 @@ import { C, F, ICON } from '../theme';
 import { Icon } from './Icon';
 import { Fold, SwipeRow, useStay } from './kit';
 import { useToast } from './Toast';
-import { useDayItems } from './ReminderList';
+import { forMe, useDayItems } from './ReminderList';
 import { useStore } from '../lib/store';
 import { useNow } from '../lib/useNow';
 import { carriedOver, dateKey, everyLabel, fireMins, fireTimes, isMultiDay, isOvernight, shortDate, isRepeating, Occurrence, parseDate, Reminder, ringTick, timeLabel } from '../lib/recurrence';
@@ -30,7 +30,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
   const today = dateKey(now), nowMin = now.getHours() * 60 + now.getMinutes();
   const day = useDayItems(date);
   // After midnight, last night's 10 PM to 6 AM window is still ringing: show it on today too.
-  const items = date === today ? day.concat(carriedOver(st.reminders, st.log, date, nowMin, (r) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me))) : day;
+  const items = date === today ? day.concat(forMe(carriedOver(st.reminders, st.log, date, nowMin, (r) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me)), st.me)) : day;
   // Minutes to add to an occurrence's own clock to place it on this day (-1440 for last night's window).
   const off = (o: Occurrence) => (o.date < date ? -1440 : 0);
   const key = (o: Occurrence) => o.reminder.id + '@' + o.date;
@@ -114,14 +114,15 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
           <View style={{ width: 44, alignItems: 'center' }}>
             <Pressable onPress={() => tickGroup(g)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: gDone }} accessibilityLabel={`Mark ${r.title} done`}
               style={{ marginTop: 13, height: 18, flexDirection: 'row' }}>
-              {g.filter((x, i) => g.findIndex((y) => y.reminder.for_user === x.reminder.for_user) === i).slice(0, 2).map((x, j, shown2) => {
-                const c = st.personColor(x.reminder.for_user);
+              {/* One dot: filled when the reminder is shared with others, an empty ring when it's just for me. */}
+              {(() => {
+                const shared = new Set(g.map((x) => x.reminder.for_user)).size > 1, c = st.personColor(st.me ?? r.for_user);
                 return (
-                  <View key={key(x)} style={{ marginLeft: j ? -7 : 0, width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: x.done ? C.muted : c, backgroundColor: x.done ? C.muted : isNext ? c : C.card, alignItems: 'center', justifyContent: 'center' }}>
-                    {x.done && j === shown2.length - 1 ? <Icon d={ICON.check} size={10} color="#FFFFFF" width={3.6} /> : null}
+                  <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: gDone ? C.muted : c, backgroundColor: gDone ? C.muted : shared ? c : C.card, alignItems: 'center', justifyContent: 'center' }}>
+                    {gDone ? <Icon d={ICON.check} size={10} color="#FFFFFF" width={3.6} /> : null}
                   </View>
                 );
-              })}
+              })()}
             </Pressable>
             {!last ? <View style={{ flex: 1, width: 2, backgroundColor: 'rgba(23,32,42,0.08)', marginTop: 3 }} /> : null}
           </View>

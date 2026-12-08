@@ -20,10 +20,20 @@ export function useSubLine() {
   };
 }
 
+/**
+ * Only reminders I'm on: a reminder I set up just for someone else stays off my lists.
+ * Copies of one reminder share a group (group_id, or the same details on older rows).
+ */
+export function forMe(items: Occurrence[], me: string | null): Occurrence[] {
+  const g = (o: Occurrence) => { const r = o.reminder as Occurrence['reminder'] & { group_id?: string | null }; return r.group_id ?? [r.created_by, r.title, r.start_date, r.at_time, r.end_time].join('|'); };
+  const mine = new Set(items.filter((o) => o.reminder.for_user === me).map(g));
+  return items.filter((o) => mine.has(g(o)));
+}
+
 export function useDayItems(date: string) {
   const st = useStore();
   // Accepted reminders, plus ones I sent that are still waiting for the other person.
-  return itemsForDate(st.reminders, st.log, date, (r) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me));
+  return forMe(itemsForDate(st.reminders, st.log, date, (r) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me)), st.me);
 }
 
 function Row({ o, sub, onTick }: { o: Occurrence; sub: string; onTick?: () => void }) {
