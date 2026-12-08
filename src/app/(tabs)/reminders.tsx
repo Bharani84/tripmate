@@ -37,7 +37,7 @@ export default function Reminders() {
     return (
       <Sheet key={d} tone={R}>
         <SheetHead tone={R} title={label(d)} note={n ? `${n} left` : undefined} onAdd={d >= today ? () => add(d) : undefined} addLabel={`Add reminder for ${label(d)}`} />
-        <Timeline date={d} bg={R.bg} showFolds={showFolds} emptyText={d >= today ? 'Nothing planned. Tap + to add.' : 'Nothing on this day.'} />
+        <Timeline date={d} bg={R.bg} look="list" showFolds={showFolds} emptyText={d >= today ? 'Nothing planned. Tap + to add.' : 'Nothing on this day.'} />
       </Sheet>
     );
   };

@@ -78,19 +78,19 @@ export default function Home() {
   const shown = st.shopping.filter((b) => !b.deleted_at && (!b.bought || stay.has(b.id)));
   const R = SHEET.rem, B = SHEET.buy;
   return (
-    <Screen title="Today" subtitle={`${WD[now.getDay()]}, ${MN[now.getMonth()]} ${now.getDate()}`}>
+    <Screen title="My Day" subtitle={`${WD[now.getDay()]}, ${MN[now.getMonth()]} ${now.getDate()}`}>
       {st.demo ? <Text style={{ fontFamily: F.medium, fontSize: 12, color: C.muted, paddingHorizontal: 22, marginTop: -6 }}>Demo mode, sample family</Text> : null}
       <Inbox />
       <Sheet tone={R}>
         <SheetHead tone={R} icon={ICON.rem} title="Reminders" note={left ? `${left} left` : undefined} onAdd={() => router.push({ pathname: '/reminder', params: { date: today } })} addLabel="Add reminder" onPress={() => router.push('/reminders')} />
-        <Timeline date={today} bg={R.bg} emptyText={ahead ? 'Nothing left for today.' : 'Nothing left for today. Tap + to add.'} />
+        <Timeline date={today} bg={R.bg} look="list" emptyText={ahead ? 'Nothing left for today.' : 'Nothing left for today. Tap + to add.'} />
         {ahead ? (
           <>
             <Pressable onPress={() => router.push({ pathname: '/reminders', params: { date: ahead.k } })} accessibilityRole="button"
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, paddingBottom: 2 }}>
               <Text style={{ fontFamily: F.bold, fontSize: 16, color: R.fg }}>Coming up {ahead.label === 'Tomorrow' ? 'tomorrow' : 'on ' + ahead.label}</Text>
             </Pressable>
-            <Timeline date={ahead.k} bg={R.bg} />
+            <Timeline date={ahead.k} bg={R.bg} look="list" />
           </>
         ) : null}
       </Sheet>

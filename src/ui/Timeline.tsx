@@ -26,7 +26,8 @@ const tight = (t: string) => timeLabel(t).replace(':00', '');
 const soon = (d: number) => (d <= 0 ? 'now' : d < 60 ? `in ${d} min` : `in ${Math.floor(d / 60)} h${d % 60 ? ' ' + (d % 60) + ' min' : ''}`);
 
 /** Reminders for one day as a vertical time line. Dot colour = who it's for. Tap the dot to tick. */
-export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg: string; showFolds?: boolean; emptyText?: string }) {
+/** look="list" (Home): round tick on the left, title, time on the right with "in 41 min" under it for what's still to come. */
+export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: { date: string; bg: string; showFolds?: boolean; emptyText?: string; look?: 'timeline' | 'list' }) {
   const st = useStore(), router = useRouter(), toast = useToast(), now = useNow(), stay = useStay();
   const wide = useWindowDimensions().width >= 700; // on a computer the kind is also written out
   const today = dateKey(now), nowMin = now.getHours() * 60 + now.getMinutes();
@@ -86,10 +87,10 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const r = t[0].reminder;
     if (isRepeating(r)) {
       t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'deleted'));
-      toast('Deleted for this day: ' + r.title, () => t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'undone')));
+      toast('Cleared for this day: ' + r.title, () => t.forEach((o) => st.logAction(o.reminder.id, o.date, null, 'undone')));
     } else {
       t.forEach((o) => st.deleteReminder(o.reminder.id, true));
-      toast('Deleted: ' + r.title, () => t.forEach((o) => st.deleteReminder(o.reminder.id, false)));
+      toast('Cleared: ' + r.title, () => t.forEach((o) => st.deleteReminder(o.reminder.id, false)));
     }
   };
 
@@ -105,8 +106,38 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     // A window ("between") shows when it starts and finishes.
     const span = r.time_mode === 'between' && !r.all_day && r.at_time && r.end_time
       ? (isMultiDay(r) && r.repeat === 'never' ? `${r.start_date === o.date ? '' : shortDate(r.start_date).slice(5) + ', '}${tight(r.at_time)} to ${r.end_date === o.date ? '' : shortDate(r.end_date!).slice(5) + ', '}${tight(r.end_time)}` : isMultiDay(r) ? `${tight(r.at_time)} to ${tight(r.end_time)}, ${windowDays(r)} later` : `${tight(r.at_time)} to ${tight(r.end_time)}${isOvernight(r) ? ' next day' : ''}`) + `${r.every_min ? `, every ${everyLabel(r.every_min)}` : ''}` : '';
+    if (look === 'list') {
+      const shared = new Set(g.map((x) => x.reminder.for_user)).size > 1, mc = st.personColor(st.me ?? r.for_user);
+      const upcoming = !gDone && inf.min >= 0;
+      const timeColor = gDone ? C.muted : inf.missed ? RED : C.text;
+      return (
+        <SwipeRow key={groupKey(o)} bg={bg} onClear={() => removeGroup(g)}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 46, gap: 14 }}>
+            <Pressable onPress={() => tickGroup(g)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: gDone }} accessibilityLabel={`Mark ${r.title} done`}>
+              {/* Round tick: grey ring when it's just for me, coloured ring when it's shared with others. */}
+              <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: gDone ? C.muted : shared ? mc : C.ring, backgroundColor: gDone ? C.muted : C.card, alignItems: 'center', justifyContent: 'center' }}>
+                {gDone ? <Icon d={ICON.check} size={13} color="#FFFFFF" width={3.6} /> : null}
+              </View>
+            </Pressable>
+            <Pressable onPress={() => editGroup(g)} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`}
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: span ? 8 : 0 }}>
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 17, color: gDone ? C.muted : C.text, textDecorationLine: gDone ? 'line-through' : 'none' }}>
+                  {r.title}{extra ? <Text style={{ fontSize: 13, color: C.muted }}>{'  ' + extra}</Text> : null}
+                </Text>
+                {span ? <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 13, color: C.muted, marginTop: 1 }}>{span}</Text> : null}
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={{ fontFamily: F.semibold, fontSize: 15, color: timeColor }}>{inf.label}</Text>
+                {upcoming ? <Text style={{ fontFamily: F.medium, fontSize: 13, color: mc, marginTop: 1 }}>{soon(inf.min - nowMin)}</Text> : null}
+              </View>
+            </Pressable>
+          </View>
+        </SwipeRow>
+      );
+    }
     return (
-      <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
+      <SwipeRow key={groupKey(o)} bg={bg} onClear={() => removeGroup(g)}>
         <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: 46 }}>
           <Text style={{ width: 70, textAlign: 'right', paddingTop: 12, fontFamily: F.semibold, fontSize: 14, color: tc }}>{inf.label}</Text>
           <View style={{ width: 44, alignItems: 'center' }}>
@@ -151,7 +182,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
       {showFolds ? (
         <>
           <Fold label="Done" count={doneG.length}>{doneG.map((g, i) => row(g, i, doneG, true))}</Fold>
-          <Fold label="Deleted" count={del.length} icon={ICON.trash}>
+          <Fold label="Cleared" count={del.length} icon={ICON.clear}>
             {del.map((o) => (
               <View key={key(o)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingLeft: 12 }}>
                 <Text style={{ flex: 1, fontFamily: F.medium, fontSize: 15, color: C.muted }}>{o.reminder.title}</Text>

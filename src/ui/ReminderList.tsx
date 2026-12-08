@@ -42,11 +42,11 @@ function Row({ o, sub, onTick }: { o: Occurrence; sub: string; onTick?: () => vo
   const toggle = () => { if (!o.done) onTick?.(); st.logAction(r.id, o.date, null, o.done ? 'undone' : 'done'); };
   const edit = () => (r.created_by === st.me ? router.push({ pathname: '/reminder', params: { id: r.id } }) : toast(`${st.personName(r.created_by)} made this one, so only they can change it.`));
   const remove = () => {
-    if (isRepeating(r)) { st.logAction(r.id, o.date, null, 'deleted'); toast('Deleted for this day: ' + r.title, () => st.logAction(r.id, o.date, null, 'undone')); }
-    else { st.deleteReminder(r.id, true); toast('Deleted: ' + r.title, () => st.deleteReminder(r.id, false)); }
+    if (isRepeating(r)) { st.logAction(r.id, o.date, null, 'deleted'); toast('Cleared for this day: ' + r.title, () => st.logAction(r.id, o.date, null, 'undone')); }
+    else { st.deleteReminder(r.id, true); toast('Cleared: ' + r.title, () => st.deleteReminder(r.id, false)); }
   };
   return (
-    <SwipeRow onDelete={remove}>
+    <SwipeRow onClear={remove}>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, borderBottomWidth: 1, borderBottomColor: C.divider }}>
         <Tick on={o.done} onPress={toggle} label={`Mark ${r.title} done`} />
         <Pressable onPress={edit} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 4, alignSelf: 'stretch' }}>
@@ -72,7 +72,7 @@ export function ReminderList({ date, emptyText }: { date: string; emptyText?: st
       {open.map((o) => <Row key={o.reminder.id} o={o} sub={sub(o)} onTick={() => stay.add(key(o))} />)}
       {!open.length && emptyText ? <Text style={[T.sub, { paddingVertical: 14, fontSize: 14 }]}>{emptyText}</Text> : null}
       <Fold label="Completed" count={done.length}>{done.map((o) => <Row key={o.reminder.id} o={o} sub={sub(o)} />)}</Fold>
-      <Fold label="Deleted" count={del.length} icon={ICON.trash}>
+      <Fold label="Cleared" count={del.length} icon={ICON.clear}>
         {del.map((o) => (
           <View key={o.reminder.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderBottomWidth: 1, borderBottomColor: C.divider }}>
             <View style={{ flex: 1 }}><Text style={[T.title, { color: C.muted }]}>{o.reminder.title}</Text><Text style={T.sub}>{sub(o)} · {timeText(o.reminder)}</Text></View>
