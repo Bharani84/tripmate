@@ -32,7 +32,7 @@ const REP_OPTS: [RepOpt, string][] = [['never', 'Never'], ['daily', 'Every day']
 
 export default function ReminderForm() {
   const st = useStore(), router = useRouter(), toast = useToast(), insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id?: string; ids?: string; date?: string }>();
+  const params = useLocalSearchParams<{ id?: string; ids?: string; date?: string; on?: string }>();
   const today = dateKey(new Date());
   const editing = params.id ? st.reminders.find((r) => r.id === params.id) : undefined;
   // The same reminder sent to several people is one copy per person: edit them together.
@@ -49,7 +49,10 @@ export default function ReminderForm() {
   });
   // Someone else set this up: I can change my own copy, and see who else has it.
   const mine = !editing || editing.created_by === st.me;
-  const start = editing?.start_date ?? (params.date && params.date >= today ? params.date : today);
+  // A repeating reminder shows the day it was opened from (not the day it was first set up).
+  const repeats = !!editing && editing.repeat !== 'never';
+  const shownDay = repeats ? (params.on && params.on >= editing!.start_date ? params.on : editing!.start_date < today ? today : editing!.start_date) : undefined;
+  const start = shownDay ?? editing?.start_date ?? (params.date && params.date >= today ? params.date : today);
   const [t1] = useState(() => split(editing?.at_time ?? null, [9, 0, 'AM']));
   const [t2] = useState(() => split(editing?.end_time ?? null, [10, 0, 'AM']));
   const [f, setF] = useState(() => ({
@@ -91,7 +94,7 @@ export default function ReminderForm() {
   const save = async () => {
     if (!canSave) return;
     const input: ReminderInput = {
-      title: f.title.trim(), start_date: f.date, all_day: f.allDay, time_mode: f.allDay ? 'once' : f.mode,
+      title: f.title.trim(), start_date: repeats && repeat !== 'never' && f.date === shownDay ? editing!.start_date : f.date, all_day: f.allDay, time_mode: f.allDay ? 'once' : f.mode,
       at_time: f.allDay ? null : join(f.h, f.m, f.ap), end_time: !f.allDay && f.mode === 'between' ? join(f.h2, f.m2, f.ap2) : null,
       every_min: !f.allDay && f.mode === 'between' ? f.every : null, repeat, repeat_days: repeat === 'weekdays' ? f.days : [],
       alerts_min: f.alerts, location: f.location.trim() || null, notes: f.notes.trim() || null,

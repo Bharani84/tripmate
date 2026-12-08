@@ -68,7 +68,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
   const editGroup = (g: Occurrence[]) => {
     const o = g.find((x) => x.reminder.for_user === st.me) ?? g[0];
     if (o.reminder.created_by !== st.me) return edit(o);
-    router.push({ pathname: '/reminder', params: { id: o.reminder.id, ids: g.map((x) => x.reminder.id).join(',') } });
+    router.push({ pathname: '/reminder', params: { id: o.reminder.id, ids: g.map((x) => x.reminder.id).join(','), on: o.date } });
   };
   const removeGroup = (g: Occurrence[]) => g.forEach((o) => remove(o));
   const edit = (o: Occurrence) => (o.reminder.created_by === st.me ? router.push({ pathname: '/reminder', params: { id: o.reminder.id } }) : toast(`${st.personName(o.reminder.created_by)} made this one, so only they can change it.`));
