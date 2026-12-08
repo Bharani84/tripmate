@@ -10,6 +10,13 @@ import { useNow } from '../lib/useNow';
 import { dateKey, fireMins, fireTimes, isRepeating, Occurrence, timeLabel, toMin } from '../lib/recurrence';
 
 const RED = '#C2453A';
+/** One reminder sent to several people is stored as one copy per person; show it as one row. */
+export const groupKey = (o: Occurrence) => { const r = o.reminder; return [r.created_by, r.title, o.date, r.all_day, r.at_time, r.end_time, r.every_min, r.repeat, r.repeat_days.join()].join('|'); };
+export function groupOcc(list: Occurrence[]): Occurrence[][] {
+  const m = new Map<string, Occurrence[]>();
+  for (const o of list) { const k = groupKey(o); m.set(k, (m.get(k) ?? []).concat(o)); }
+  return [...m.values()];
+}
 const short = (t: string) => timeLabel(t);
 const soon = (d: number) => (d <= 0 ? 'now' : d < 60 ? `in ${d} min` : `in ${Math.floor(d / 60)} h${d % 60 ? ' ' + (d % 60) + ' min' : ''}`);
 
@@ -20,7 +27,7 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
   const items = useDayItems(date);
   const key = (o: Occurrence) => o.reminder.id + '@' + o.date;
   const shown = items.filter((o) => !o.deleted && (!o.done || stay.has(key(o))));
-  const done = items.filter((o) => o.done && !o.deleted && !stay.has(key(o))), del = items.filter((o) => o.deleted);
+  const del = items.filter((o) => o.deleted);
 
   // The time to show, and whether it's still to come / already missed.
   const info = (o: Occurrence) => {
@@ -32,10 +39,19 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const missed = !o.done && (date < today || (date === today && !up));
     return { label: short(show.t), min: date === today && up ? up.m : -1, missed };
   };
+  // A group stays in the main list while any copy is open (or was just ticked).
+  const all = items.filter((o) => !o.deleted);
+  const groups = groupOcc(all);
+  const shownG = groups.filter((g) => g.some((o) => !o.done || stay.has(key(o))));
+  const doneG = groups.filter((g) => !shownG.includes(g));
   const infos = new Map(shown.map((o) => [key(o), info(o)]));
   const next = date === today ? shown.filter((o) => !o.done && infos.get(key(o))!.min >= 0).sort((a, b) => infos.get(key(a))!.min - infos.get(key(b))!.min)[0] : undefined;
 
-  const tick = (o: Occurrence) => {
+  const tickGroup = (g: Occurrence[]) => {
+    const allDone = g.every((o) => o.done);
+    g.forEach((o) => { if (allDone || !o.done) tick(o, g.length > 1); });
+  };
+  const tick = (o: Occurrence, quiet = false) => {
     const r = o.reminder;
     if (o.done) return st.logAction(r.id, o.date, null, 'undone');
     stay.add(key(o));
@@ -43,9 +59,11 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     if (times.length > 1 && pend.length > 1) {
       const t = (date === today ? pend.find((x) => toMin(x) >= nowMin - 1) : undefined) ?? pend[0];
       st.logAction(r.id, o.date, t, 'done');
-      toast(`Done for ${short(t)}`, () => st.logAction(r.id, o.date, t, 'undone'));
+      if (!quiet) toast(`Done for ${short(t)}`, () => st.logAction(r.id, o.date, t, 'undone'));
     } else st.logAction(r.id, o.date, null, 'done');
   };
+  const editGroup = (g: Occurrence[]) => edit(g.find((o) => o.reminder.for_user === st.me) ?? g[0]);
+  const removeGroup = (g: Occurrence[]) => g.forEach((o) => remove(o));
   const edit = (o: Occurrence) => (o.reminder.created_by === st.me ? router.push({ pathname: '/reminder', params: { id: o.reminder.id } }) : toast(`${st.personName(o.reminder.created_by)} made this one, so only they can change it.`));
   const remove = (o: Occurrence) => {
     const r = o.reminder;
@@ -53,25 +71,34 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     else { st.deleteReminder(r.id, true); toast('Deleted: ' + r.title, () => st.deleteReminder(r.id, false)); }
   };
 
-  const row = (o: Occurrence, i: number, list: Occurrence[], folded = false) => {
-    const r = o.reminder, inf = folded ? info(o) : infos.get(key(o))!, isNext = next && key(next) === key(o);
+  const row = (g: Occurrence[], i: number, list: Occurrence[][], folded = false) => {
+    const o = g.find((x) => !x.done) ?? g[0];
+    const r = o.reminder, inf = folded ? info(o) : infos.get(key(o)) ?? info(o), isNext = !!next && g.some((x) => key(x) === key(next));
+    const gDone = g.every((x) => x.done);
     const pc = st.personColor(r.for_user), last = i === list.length - 1;
-    const tc = o.done ? C.muted : isNext ? pc : inf.missed ? RED : C.sub;
+    const tc = gDone ? C.muted : isNext ? pc : inf.missed ? RED : C.sub;
     const extra = [r.time_mode === 'between' && r.every_min ? `every ${r.every_min >= 60 ? r.every_min / 60 + ' h' : r.every_min + ' min'}` : '', r.status === 'pending' ? 'waiting' : ''].filter(Boolean).join(', ');
     return (
-      <SwipeRow key={key(o)} bg={bg} onDelete={() => remove(o)}>
+      <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
         <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: 46 }}>
           <Text style={{ width: 70, textAlign: 'right', paddingTop: 12, fontFamily: F.semibold, fontSize: 14, color: tc }}>{inf.label}</Text>
-          <View style={{ width: 40, alignItems: 'center' }}>
-            <Pressable onPress={() => tick(o)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: o.done }} accessibilityLabel={`Mark ${r.title} done`}
-              style={{ marginTop: 13, width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: o.done ? C.muted : pc, backgroundColor: o.done ? C.muted : isNext ? pc : C.card, alignItems: 'center', justifyContent: 'center' }}>
-              {o.done ? <Icon d={ICON.check} size={10} color="#FFFFFF" width={3.6} /> : null}
+          <View style={{ width: 44, alignItems: 'center' }}>
+            <Pressable onPress={() => tickGroup(g)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: gDone }} accessibilityLabel={`Mark ${r.title} done`}
+              style={{ marginTop: 13, height: 18, flexDirection: 'row' }}>
+              {g.map((x, j) => {
+                const c = st.personColor(x.reminder.for_user);
+                return (
+                  <View key={key(x)} style={{ marginLeft: j ? (g.length > 2 ? -10 : -7) : 0, width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: x.done ? C.muted : c, backgroundColor: x.done ? C.muted : isNext ? c : C.card, alignItems: 'center', justifyContent: 'center' }}>
+                    {x.done && j === g.length - 1 ? <Icon d={ICON.check} size={10} color="#FFFFFF" width={3.6} /> : null}
+                  </View>
+                );
+              })}
             </Pressable>
             {!last ? <View style={{ flex: 1, width: 2, backgroundColor: 'rgba(23,32,42,0.08)', marginTop: 3 }} /> : null}
           </View>
-          <Pressable onPress={() => edit(o)} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`}
+          <Pressable onPress={() => editGroup(g)} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`}
             style={{ flex: 1, marginBottom: 4, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14, backgroundColor: isNext ? C.card : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.medium, fontSize: 17, color: o.done ? C.muted : C.text, textDecorationLine: o.done ? 'line-through' : 'none' }}>
+            <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.medium, fontSize: 17, color: gDone ? C.muted : C.text, textDecorationLine: gDone ? 'line-through' : 'none' }}>
               {r.title}{extra ? <Text style={{ fontSize: 13, color: C.muted }}>{'  ' + extra}</Text> : null}
             </Text>
             {isNext ? <Text style={{ fontFamily: F.semibold, fontSize: 13, color: pc }}>{soon(inf.min - nowMin)}</Text> : null}
@@ -83,11 +110,11 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
 
   return (
     <View>
-      {shown.map((o, i) => row(o, i, shown))}
-      {!shown.length && emptyText ? <Text style={{ fontFamily: F.medium, fontSize: 15, color: C.sub, paddingVertical: 8 }}>{emptyText}</Text> : null}
+      {shownG.map((g, i) => row(g, i, shownG))}
+      {!shownG.length && emptyText ? <Text style={{ fontFamily: F.medium, fontSize: 15, color: C.sub, paddingVertical: 8 }}>{emptyText}</Text> : null}
       {showFolds ? (
         <>
-          <Fold label="Done" count={done.length}>{done.map((o, i) => row(o, i, done, true))}</Fold>
+          <Fold label="Done" count={doneG.length}>{doneG.map((g, i) => row(g, i, doneG, true))}</Fold>
           <Fold label="Deleted" count={del.length} icon={ICON.trash}>
             {del.map((o) => (
               <View key={key(o)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingLeft: 12 }}>

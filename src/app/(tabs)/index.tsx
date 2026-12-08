@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Screen } from '../../ui/Screen';
 import { Avatar, Button, T, useStay } from '../../ui/kit';
 import { Sheet, SheetHead, PeopleKey } from '../../ui/Sheet';
-import { Timeline } from '../../ui/Timeline';
+import { Timeline, groupOcc } from '../../ui/Timeline';
 import { useDayItems } from '../../ui/ReminderList';
 import { ShopRow } from '../../ui/ShopRow';
 import { useToast } from '../../ui/Toast';
@@ -53,7 +53,7 @@ function Inbox() {
 export default function Home() {
   const st = useStore(), router = useRouter(), now = useNow(), stay = useStay();
   const today = dateKey(now);
-  const left = useDayItems(today).filter((o) => !o.done && !o.deleted).length;
+  const left = groupOcc(useDayItems(today).filter((o) => !o.done && !o.deleted)).length;
   const buy = st.shopping.filter((b) => !b.deleted_at && !b.bought);
   const shown = st.shopping.filter((b) => !b.deleted_at && (!b.bought || stay.has(b.id)));
   const R = SHEET.rem, B = SHEET.buy;
