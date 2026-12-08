@@ -20,7 +20,7 @@ export default function Reminders() {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [span, setSpan] = useState(30);
   const label = (k: string) => (k === today ? 'Today' : k === tom ? 'Tomorrow' : `${WD[parseDate(k).getDay()]}, ${MS[parseDate(k).getMonth()]} ${parseDate(k).getDate()}`);
-  const shows = (r: { status: string; created_by: string; for_user: string }) => r.status === 'accepted' || (r.status === 'pending' && r.created_by === st.me && r.for_user !== st.me);
+  const shows = (r: { status: string; created_by: string; for_user: string }) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me);
   const left = (k: string) => groupOcc(itemsForDate(st.reminders, st.log, k, shows).filter((o) => !o.done && !o.deleted)).length;
   const add = (date: string) => router.push({ pathname: '/reminder', params: { date } });
   const R = SHEET.rem, K = SHEET.cal;

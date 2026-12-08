@@ -23,7 +23,7 @@ export function useSubLine() {
 export function useDayItems(date: string) {
   const st = useStore();
   // Accepted reminders, plus ones I sent that are still waiting for the other person.
-  return itemsForDate(st.reminders, st.log, date, (r) => r.status === 'accepted' || (r.status === 'pending' && r.created_by === st.me && r.for_user !== st.me));
+  return itemsForDate(st.reminders, st.log, date, (r) => r.status === 'accepted' || (r.status === 'pending' && r.for_user !== st.me));
 }
 
 function Row({ o, sub, onTick }: { o: Occurrence; sub: string; onTick?: () => void }) {

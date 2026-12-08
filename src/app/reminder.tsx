@@ -39,6 +39,8 @@ export default function ReminderForm() {
   const same = (a: typeof editing, b: typeof editing) => !!a && !!b && a.created_by === b.created_by && a.title === b.title && a.start_date === b.start_date && a.all_day === b.all_day
     && a.at_time === b.at_time && a.end_time === b.end_time && a.every_min === b.every_min && a.repeat === b.repeat && a.repeat_days.join() === b.repeat_days.join();
   const [group] = useState(() => (editing ? st.reminders.filter((r) => !r.deleted_at && same(r, editing)) : []));
+  // Someone else set this up: I can change my own copy, and see who else has it.
+  const mine = !editing || editing.created_by === st.me;
   const start = editing?.start_date ?? (params.date && params.date >= today ? params.date : today);
   const [t1] = useState(() => split(editing?.at_time ?? null, [9, 0, 'AM']));
   const [t2] = useState(() => split(editing?.end_time ?? null, [10, 0, 'AM']));
@@ -88,10 +90,11 @@ export default function ReminderForm() {
     };
     // Editing: update this one, and make a copy for anyone newly added.
     const had = group.map((r) => r.for_user);
-    const extra = editing ? f.who.filter((w) => !had.includes(w)) : [];
+    const extra = editing && mine ? f.who.filter((w) => !had.includes(w)) : [];
     let e: string | null = null;
     if (editing) {
       for (const r of group) {
+        if (!mine && r.for_user !== st.me) continue;
         if (f.who.includes(r.for_user)) e = e ?? (await st.updateReminder(r.id, input));
         else st.deleteReminder(r.id, true); // taken off this reminder
       }
@@ -101,7 +104,7 @@ export default function ReminderForm() {
     toast(editing ? (extra.length ? `Updated, and sent to ${extra.length} more` : 'Reminder updated: ' + input.title) : f.who.length > 1 ? `${f.who.length} reminders set: ${input.title}` : 'Reminder set: ' + input.title);
     router.back();
   };
-  const del = () => { if (!editing) return; group.forEach((r) => st.deleteReminder(r.id, true)); toast('Deleted: ' + editing.title, () => group.forEach((r) => st.deleteReminder(r.id, false))); router.back(); };
+  const del = () => { if (!editing) return; const g = mine ? group : group.filter((r) => r.for_user === st.me); g.forEach((r) => st.deleteReminder(r.id, true)); toast('Deleted: ' + editing.title, () => g.forEach((r) => st.deleteReminder(r.id, false))); router.back(); };
 
   const row = (name: string, value: string, onPress: () => void, open: boolean, first = false) => (
     <Pressable onPress={onPress} accessibilityState={{ expanded: open }} style={[s.row, !first && s.rowTop]}>
@@ -130,7 +133,7 @@ export default function ReminderForm() {
             {(
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {others.map((p) => { const on = f.who.includes(p.id); return (
-                  <Pressable key={p.id} onPress={() => { u({ who: on ? (f.who.length > 1 ? f.who.filter((w) => w !== p.id) : f.who) : f.who.concat(p.id) }); }} accessibilityState={{ selected: on }}
+                  <Pressable key={p.id} disabled={!mine} onPress={() => { u({ who: on ? (f.who.length > 1 ? f.who.filter((w) => w !== p.id) : f.who) : f.who.concat(p.id) }); }} accessibilityState={{ selected: on }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 4, paddingRight: 12, borderRadius: 999, borderWidth: 2, borderColor: on ? C.accent : C.line, backgroundColor: on ? C.soft : C.card }}>
                     {on ? <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: p.color, alignItems: 'center', justifyContent: 'center' }}><Icon d={ICON.check} size={14} color="#FFFFFF" width={3} /></View> : <Avatar name={p.name} color={p.color} size={28} />}
                     <Text style={{ fontFamily: F.bold, color: C.text }}>{p.name}</Text>
