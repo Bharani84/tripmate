@@ -174,9 +174,10 @@ export function windowText(r: Reminder): string {
 
 export function timeText(r: Reminder): string {
   if (r.all_day || !r.at_time) return 'All day';
-  if (r.time_mode === 'between' && r.end_time && r.every_min) {
-    const gap = r.every_min >= 60 ? `${r.every_min / 60} h` : `${r.every_min} min`;
-    return `Every ${gap}`;
+  if (r.time_mode === 'between' && r.end_time) {
+    const win = `${timeLabel(r.at_time)} to ${timeLabel(r.end_time)}${isOvernight(r) ? ' next day' : ''}`;
+    if (!r.every_min) return win;
+    return `${win}, every ${r.every_min >= 60 ? `${r.every_min / 60} h` : `${r.every_min} min`}`;
   }
   return timeLabel(r.at_time);
 }

@@ -56,7 +56,7 @@ test('labels', () => {
   assert.equal(repeatLabel(base), 'Every day');
   assert.equal(repeatLabel({ repeat: 'weekdays', repeat_days: [1,2,3,4,5] }), 'Weekdays');
   assert.equal(repeatLabel({ repeat: 'weekdays', repeat_days: [1,4] }), 'Mon, Thu');
-  assert.equal(timeText(base), 'Every 1 h');
+  assert.equal(timeText(base), '9:00 AM to 9:00 PM, every 1 h');
   assert.equal(timeText(once), '8:00 AM');
 });
 test('overnight window runs past midnight and rings the next morning', () => {

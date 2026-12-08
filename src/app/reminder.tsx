@@ -14,7 +14,7 @@ import { C, F, ICON } from '../theme';
 
 type AP = 'AM' | 'PM';
 const ALERTS: [number, string][] = [[0, 'At time'], [5, '5 min before'], [15, '15 min before'], [30, '30 min before'], [60, '1 hour before'], [1440, '1 day before']];
-const EVERY: [number, string][] = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']];
+const EVERY: [number, string][] = [[0, 'None'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']];
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -57,7 +57,7 @@ export default function ReminderForm() {
   const [t2] = useState(() => split(editing?.end_time ?? null, [10, 0, 'AM']));
   const [f, setF] = useState(() => ({
     title: editing?.title ?? '', who: editing ? group.map((r) => r.for_user) : [st.me!], date: start, month: start.slice(0, 7),
-    allDay: editing?.all_day ?? false, mode: editing?.time_mode ?? 'once', every: editing?.every_min ?? 60,
+    allDay: editing?.all_day ?? false, mode: editing?.time_mode ?? 'once', every: editing?.every_min ?? 0,
     h: t1[0], m: t1[1], ap: t1[2], h2: t2[0], m2: t2[1], ap2: t2[2],
     days: editing?.repeat === 'weekdays' ? editing.repeat_days : [] as number[],
     rep: (editing?.repeat === 'monthly' || editing?.repeat === 'yearly' ? editing.repeat : '') as '' | 'monthly' | 'yearly',
@@ -96,7 +96,7 @@ export default function ReminderForm() {
     const input: ReminderInput = {
       title: f.title.trim(), start_date: repeats && repeat !== 'never' && f.date === shownDay ? editing!.start_date : f.date, all_day: f.allDay, time_mode: f.allDay ? 'once' : f.mode,
       at_time: f.allDay ? null : join(f.h, f.m, f.ap), end_time: !f.allDay && f.mode === 'between' ? join(f.h2, f.m2, f.ap2) : null,
-      every_min: !f.allDay && f.mode === 'between' ? f.every : null, repeat, repeat_days: repeat === 'weekdays' ? f.days : [],
+      every_min: !f.allDay && f.mode === 'between' && f.every ? f.every : null, repeat, repeat_days: repeat === 'weekdays' ? f.days : [],
       alerts_min: f.alerts, location: f.location.trim() || null, notes: f.notes.trim() || null,
     };
     // Editing: update this one, and make a copy for anyone newly added.
@@ -165,12 +165,12 @@ export default function ReminderForm() {
           {timeOn ? line({ icon: [ICON.until, '#5B4FBB'], name: 'Until', sub: between ? `${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}` : 'Off, rings once', subMuted: !between,
             onPress: between ? () => tog('time2') : setUntil, open: f.open === 'time2', right: <Switch on={between} label="Until" onPress={setUntil} /> }) : null}
           {timeOn && between && f.open === 'time2' ? <TimeWheels h={f.h2} m={f.m2} ap={f.ap2} onChange={(h2, m2, ap2) => u({ h2, m2, ap2 })} /> : null}
-          {timeOn && between ? line({ indent: true, name: 'Every', onPress: () => tog('every'), open: f.open === 'every', right: pill(everyText, true) }) : null}
+          {timeOn && between ? line({ indent: true, name: 'Every', onPress: () => tog('every'), open: f.open === 'every', right: pill(everyText, !!f.every) }) : null}
           {timeOn && between && f.open === 'every' ? <SingleWheel label="Every" values={EVERY.map(([n]) => n)} value={f.every} format={(n) => EVERY.find(([x]) => x === n)![1]} onChange={(n) => u({ every: n })} /> : null}
         </View>
         {timeOn && between ? (
           <Text style={[s.note, bad && { color: C.sunday }]}>
-            {bad ? 'Start and end can’t be the same time' : `Rings ${Math.floor(win / f.every) + 1} times, ${label(f.h, f.m, f.ap)} to ${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}`}
+            {bad ? 'Start and end can’t be the same time' : (f.every ? `Rings ${Math.floor(win / f.every) + 1} times, ` : `Rings at ${label(f.h, f.m, f.ap)}, runs `) + `${label(f.h, f.m, f.ap)} to ${label(f.h2, f.m2, f.ap2)}${overnight ? ' next day' : ''}`}
           </Text>
         ) : null}
 

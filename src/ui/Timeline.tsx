@@ -7,7 +7,7 @@ import { useToast } from './Toast';
 import { useDayItems } from './ReminderList';
 import { useStore } from '../lib/store';
 import { useNow } from '../lib/useNow';
-import { dateKey, fireMins, fireTimes, isRepeating, Occurrence, timeLabel, toMin } from '../lib/recurrence';
+import { dateKey, fireMins, fireTimes, isOvernight, isRepeating, Occurrence, timeLabel, toMin } from '../lib/recurrence';
 
 const RED = '#C2453A';
 /** One reminder sent to several people is stored as one copy per person; show it as one row. */
@@ -18,6 +18,7 @@ export function groupOcc(list: Occurrence[]): Occurrence[][] {
   return [...m.values()];
 }
 const short = (t: string) => timeLabel(t);
+const tight = (t: string) => timeLabel(t).replace(':00', '');
 const soon = (d: number) => (d <= 0 ? 'now' : d < 60 ? `in ${d} min` : `in ${Math.floor(d / 60)} h${d % 60 ? ' ' + (d % 60) + ' min' : ''}`);
 
 /** Reminders for one day as a vertical time line. Dot colour = who it's for. Tap the dot to tick. */
@@ -84,7 +85,10 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
     const gDone = g.every((x) => x.done);
     const pc = st.personColor(r.for_user), last = i === list.length - 1;
     const tc = gDone ? C.muted : isNext ? pc : inf.missed ? RED : C.sub;
-    const extra = [r.time_mode === 'between' && r.every_min ? `every ${r.every_min >= 60 ? r.every_min / 60 + ' h' : r.every_min + ' min'}` : '', r.status === 'pending' ? 'waiting' : ''].filter(Boolean).join(', ');
+    const extra = r.status === 'pending' ? 'waiting' : '';
+    // A window ("between") shows when it starts and finishes.
+    const span = r.time_mode === 'between' && !r.all_day && r.at_time && r.end_time
+      ? `${tight(r.at_time)} to ${tight(r.end_time)}${isOvernight(r) ? ' next day' : ''}${r.every_min ? `, every ${r.every_min >= 60 ? r.every_min / 60 + ' h' : r.every_min + ' min'}` : ''}` : '';
     return (
       <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
         <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: 46 }}>
@@ -105,9 +109,12 @@ export function Timeline({ date, bg, showFolds, emptyText }: { date: string; bg:
           </View>
           <Pressable onPress={() => editGroup(g)} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`}
             style={{ flex: 1, marginBottom: 4, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14, backgroundColor: isNext ? C.card : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.medium, fontSize: 17, color: gDone ? C.muted : C.text, textDecorationLine: gDone ? 'line-through' : 'none' }}>
-              {r.title}{extra ? <Text style={{ fontSize: 13, color: C.muted }}>{'  ' + extra}</Text> : null}
-            </Text>
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 17, color: gDone ? C.muted : C.text, textDecorationLine: gDone ? 'line-through' : 'none' }}>
+                {r.title}{extra ? <Text style={{ fontSize: 13, color: C.muted }}>{'  ' + extra}</Text> : null}
+              </Text>
+              {span ? <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 13, color: C.muted, marginTop: 1 }}>{span}</Text> : null}
+            </View>
             {isNext ? <Text style={{ fontFamily: F.semibold, fontSize: 13, color: pc }}>{soon(inf.min - nowMin)}</Text> : null}
           </Pressable>
         </View>
