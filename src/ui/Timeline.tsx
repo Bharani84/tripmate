@@ -109,15 +109,15 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
       const timeColor = gDone ? C.muted : inf.missed ? RED : C.text;
       return (
         <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 64, gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 14 }}>
             <Pressable onPress={() => tickGroup(g)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: gDone }} accessibilityLabel={`Mark ${r.title} done`}>
-              {/* Round tick. Darker ring on the next one up; a small dot inside when it's shared with others. */}
-              <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: gDone ? C.muted : isNext ? mc : C.ring, backgroundColor: gDone ? C.muted : C.card, alignItems: 'center', justifyContent: 'center' }}>
-                {gDone ? <Icon d={ICON.check} size={13} color="#FFFFFF" width={3.6} /> : shared ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: mc }} /> : null}
+              {/* Round tick: grey ring when it's just for me, coloured ring when it's shared with others. */}
+              <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: gDone ? C.muted : shared ? mc : C.ring, backgroundColor: gDone ? C.muted : C.card, alignItems: 'center', justifyContent: 'center' }}>
+                {gDone ? <Icon d={ICON.check} size={13} color="#FFFFFF" width={3.6} /> : null}
               </View>
             </Pressable>
             <Pressable onPress={() => editGroup(g)} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`}
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 17, color: gDone ? C.muted : C.text, textDecorationLine: gDone ? 'line-through' : 'none' }}>
                   {r.title}{extra ? <Text style={{ fontSize: 13, color: C.muted }}>{'  ' + extra}</Text> : null}
