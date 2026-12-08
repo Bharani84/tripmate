@@ -168,7 +168,7 @@ export default function ReminderForm() {
   const between = f.mode === 'between';
   const timeOn = !f.allDay;
   const setTime = () => u(timeOn ? { allDay: true, open: null } : { allDay: false, open: 'time' });
-  const setUntil = () => u(between ? { mode: 'once', open: null } : { mode: 'between', open: 'time2', ...plusHour(f.h, f.m, f.ap) });
+  const setUntil = () => u(between ? { mode: 'once', open: null } : { mode: 'between', open: null, ...plusHour(f.h, f.m, f.ap) });
   const alertText = f.alerts.length ? ALERTS.filter(([n]) => f.alerts.includes(n)).map(([, l]) => l).join(', ') : 'None';
 
   return (
@@ -190,15 +190,22 @@ export default function ReminderForm() {
 
         {head2('When')}
         <View style={s.card}>
-          {line({ first: true, icon: [ICON.month, '#3E5C8A'], name: 'Date', sub: f.date === today ? 'Today' : undefined, onPress: () => tog('date'), open: f.open === 'date', right: pill(`${WD[d.getDay()]}, ${MS[d.getMonth()]} ${d.getDate()}`, f.open === 'date') })}
+          {line({ first: true, icon: [ICON.month, '#3E5C8A'], name: 'Date', sub: f.date === today ? 'Today' : undefined, onPress: () => u({ open: f.open === 'date' ? null : 'date', month: f.date.slice(0, 7) }), open: f.open === 'date', right: pill(`${WD[d.getDay()]}, ${MS[d.getMonth()]} ${d.getDate()}`, f.open === 'date') })}
           {f.open === 'date' ? <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Calendar arrows={false} month={f.month} selected={f.date} noPast onPick={(k) => u({ date: k, open: null, endDate: f.endDate <= f.date || f.endDate < k ? k : f.endDate })} onMonth={(mo) => u({ month: mo })} /></View> : null}
           {line({ icon: [ICON.clock, C.accent], name: between ? 'From' : 'Time', sub: timeOn ? label(f.h, f.m, f.ap) : 'All day', subMuted: !timeOn,
             onPress: timeOn ? () => tog('time') : setTime, open: f.open === 'time', right: <Switch on={timeOn} label="Time" onPress={setTime} /> })}
           {timeOn && f.open === 'time' ? <TimeWheels h={f.h} m={f.m} ap={f.ap} onChange={moveFrom} /> : null}
-          {timeOn ? line({ icon: [ICON.until, '#5B4FBB'], name: 'Until', sub: between ? endText : 'Off, rings once', subMuted: !between,
-            onPress: between ? () => tog('time2') : setUntil, open: f.open === 'time2', right: <Switch on={between} label="Until" onPress={setUntil} /> }) : null}
-          {timeOn && between && (f.open === 'time2' || f.open === 'enddate') ? line({ indent: true, name: 'Ends on', onPress: () => tog('enddate'), open: f.open === 'enddate', right: pill(endDate === f.date ? 'Same day' : shortDate(endDate), f.open === 'enddate') }) : null}
-          {timeOn && between && f.open === 'enddate' ? <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Calendar arrows={false} month={f.month} selected={endDate} noPast onPick={(k) => u({ endDate: k < f.date ? f.date : k, open: 'time2' })} onMonth={(mo) => u({ month: mo })} /></View> : null}
+          {timeOn ? line({ icon: [ICON.until, '#5B4FBB'], name: 'Until', sub: between ? undefined : 'Off, rings once', subMuted: true,
+            onPress: setUntil, right: <Switch on={between} label="Until" onPress={setUntil} /> }) : null}
+          {/* Like the iPhone's "Ends" row: tap the date or the time to change it, tap again to close. */}
+          {timeOn && between ? (
+            <View style={[s.row, s.rowTop, { paddingLeft: 58 }]}>
+              <Text style={[s.rowLabel, { flex: 1 }]}>Ends</Text>
+              <Pressable onPress={() => u({ open: f.open === 'enddate' ? null : 'enddate', month: endDate.slice(0, 7) })} accessibilityRole="button" accessibilityLabel="End date" accessibilityState={{ expanded: f.open === 'enddate' }}>{pill(shortDate(endDate), f.open === 'enddate')}</Pressable>
+              <Pressable onPress={() => tog('time2')} accessibilityRole="button" accessibilityLabel="End time" accessibilityState={{ expanded: f.open === 'time2' }}>{pill(label(f.h2, f.m2, f.ap2), f.open === 'time2')}</Pressable>
+            </View>
+          ) : null}
+          {timeOn && between && f.open === 'enddate' ? <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Calendar arrows={false} month={f.month} selected={endDate} noPast onPick={(k) => u({ endDate: k < f.date ? f.date : k, open: null })} onMonth={(mo) => u({ month: mo })} /></View> : null}
           {timeOn && between && f.open === 'time2' ? <TimeWheels h={f.h2} m={f.m2} ap={f.ap2} onChange={(h2, m2, ap2) => u({ h2, m2, ap2 })} /> : null}
           {timeOn && between ? line({ indent: true, name: 'Every', onPress: () => tog('every'), open: f.open === 'every', right: pill(everyText, !!f.every) }) : null}
           {timeOn && between && f.open === 'every' ? <SingleWheel label="Every" values={EVERY.map(([n]) => n)} value={f.every} format={(n) => EVERY.find(([x]) => x === n)![1]} onChange={(n) => u({ every: n })} /> : null}
