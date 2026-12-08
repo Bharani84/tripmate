@@ -108,7 +108,7 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
       const upcoming = !gDone && inf.min >= 0;
       const timeColor = gDone ? C.muted : inf.missed ? RED : C.text;
       return (
-        <SwipeRow key={groupKey(o)} bg={bg} onDelete={() => removeGroup(g)}>
+        <SwipeRow key={groupKey(o)} bg={bg} onClear={() => removeGroup(g)}>
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 46, gap: 14 }}>
             <Pressable onPress={() => tickGroup(g)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: gDone }} accessibilityLabel={`Mark ${r.title} done`}>
               {/* Round tick: grey ring when it's just for me, coloured ring when it's shared with others. */}
