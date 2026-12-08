@@ -181,5 +181,5 @@ const s = StyleSheet.create({
   rowLabel: { fontFamily: F.semibold, fontSize: 16, color: C.text },
   input: { flex: 1, minWidth: 0, outlineWidth: 0, textAlign: 'right', fontFamily: F.semibold, fontSize: 16, color: C.text, paddingVertical: 8 },
   valuePill: { height: 36, paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center' },
-  valueText: { fontFamily: F.heavy, fontSize: 16, color: C.accent },
+  valueText: { fontFamily: F.bold, fontSize: 15, color: C.accent },
 });

@@ -83,22 +83,22 @@ export default function Home() {
       <Inbox />
       <Next />
       <Card>
-        <CardHeader title="Today" note={`${items.filter((o) => o.done).length} of ${items.length} done`} />
-        <ReminderList date={today} onAdd={() => add(today)} emptyText="Nothing for today yet." />
+        <CardHeader title="Today" note={`${items.filter((o) => o.done).length} of ${items.length} done`} onAdd={() => add(today)} addLabel="Add reminder for today" />
+        <ReminderList date={today} emptyText="Nothing for today yet. Tap + to add one." />
       </Card>
       <Card>
-        <CardHeader title="Tomorrow" note="See all" onNote={() => router.push('/reminders')} />
-        <ReminderList date={tom} onAdd={() => add(tom)} emptyText="Nothing planned yet." />
+        <CardHeader title="Tomorrow" note="See all" onNote={() => router.push('/reminders')} onAdd={() => add(tom)} addLabel="Add reminder for tomorrow" />
+        <ReminderList date={tom} emptyText="Nothing planned yet." />
       </Card>
       <Card>
-        <CardHeader title="Shopping" note={`${buy.length} left`} onNote={() => router.push('/shopping')} />
+        <CardHeader title="Shopping" note={`${buy.length} left`} onNote={() => router.push('/shopping')} onAdd={() => router.push({ pathname: '/add-item', params: {} })} addLabel="Add shopping item" />
         {buy.slice(0, 5).map((b) => (
           <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 52, borderBottomWidth: 1, borderBottomColor: C.divider }}>
             <Tick square on={b.bought} onPress={() => st.toggleShop(b.id)} label={`Bought ${b.name}`} />
             <View style={{ flex: 1 }}><Text style={T.body}>{b.name}</Text><Text style={T.sub}>{b.shop}</Text></View>
           </View>
         ))}
-        {!buy.length ? <Text style={[T.sub, { paddingVertical: 14, fontSize: 14 }]}>All bought.</Text> : null}
+        {!buy.length ? <Text style={[T.sub, { paddingVertical: 14, fontSize: 14 }]}>Nothing to buy. Tap + to add.</Text> : null}
       </Card>
     </Screen>
   );

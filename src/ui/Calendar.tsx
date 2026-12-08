@@ -6,8 +6,8 @@ import { dateKey } from '../lib/recurrence';
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-export function Calendar({ month, selected, onPick, onMonth, dots, noPast, onToday }: {
-  month: string; selected: string; onPick: (k: string) => void; onMonth: (m: string) => void; dots?: (k: string) => boolean; noPast?: boolean; onToday?: () => void;
+export function Calendar({ month, selected, onPick, onMonth, count, noPast, onToday }: {
+  month: string; selected: string; onPick: (k: string) => void; onMonth: (m: string) => void; count?: (k: string) => number; noPast?: boolean; onToday?: () => void;
 }) {
   const [y, m] = month.split('-').map(Number), today = dateKey(new Date());
   const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
@@ -31,14 +31,14 @@ export function Calendar({ month, selected, onPick, onMonth, dots, noPast, onTod
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {cells.map((k, i) => {
-          if (!k) return <View key={i} style={{ width: '14.2857%', height: 44 }} />;
-          const on = k === selected, isT = k === today, past = k < today, dis = noPast && past;
+          if (!k) return <View key={i} style={{ width: '14.2857%', height: count ? 50 : 44 }} />;
+          const on = k === selected, isT = k === today, past = k < today, dis = noPast && past, n = count ? count(k) : 0;
           return (
-            <Pressable key={i} disabled={dis} onPress={() => onPick(k)} accessibilityLabel={k} accessibilityState={{ selected: on, disabled: dis }} style={{ width: '14.2857%', height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable key={i} disabled={dis} onPress={() => onPick(k)} accessibilityLabel={n ? `${k}, ${n} reminder${n > 1 ? 's' : ''}` : k} accessibilityState={{ selected: on, disabled: dis }} style={{ width: '14.2857%', height: count ? 50 : 44, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.accent : 'transparent', borderWidth: isT && !on ? 2 : 0, borderColor: C.accent }}>
                 <Text style={{ fontFamily: F.bold, fontSize: 15, color: on ? '#FFFFFF' : past ? '#B5AFA4' : C.text }}>{Number(k.slice(8))}</Text>
               </View>
-              <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 1, backgroundColor: dots?.(k) ? C.accent : 'transparent' }} />
+              {count ? <Text style={{ height: 13, marginTop: 1, fontFamily: F.bold, fontSize: 10, lineHeight: 13, color: past ? '#B5AFA4' : C.accent }}>{n ? n : ''}</Text> : null}
             </Pressable>
           );
         })}

@@ -4,7 +4,7 @@ import { useStore } from '../lib/store';
 import { isRepeating, itemsForDate, Occurrence, timeText, windowText } from '../lib/recurrence';
 import { C } from '../theme';
 import { useToast } from './Toast';
-import { AddRow, Fold, Pill, SwipeRow, T, Tick } from './kit';
+import { Fold, Pill, SwipeRow, T, Tick } from './kit';
 import { ICON } from '../theme';
 
 /** Who/when line under a reminder title. */
@@ -51,7 +51,7 @@ function Row({ o, sub }: { o: Occurrence; sub: string }) {
   );
 }
 
-export function ReminderList({ date, onAdd, emptyText }: { date: string; onAdd?: () => void; emptyText?: string }) {
+export function ReminderList({ date, emptyText }: { date: string; emptyText?: string }) {
   const st = useStore(), sub = useSubLine();
   const items = useDayItems(date);
   const open = items.filter((o) => !o.done && !o.deleted), done = items.filter((o) => o.done && !o.deleted), del = items.filter((o) => o.deleted);
@@ -59,7 +59,6 @@ export function ReminderList({ date, onAdd, emptyText }: { date: string; onAdd?:
     <View>
       {open.map((o) => <Row key={o.reminder.id} o={o} sub={sub(o)} />)}
       {!open.length && emptyText ? <Text style={[T.sub, { paddingVertical: 14, fontSize: 14 }]}>{emptyText}</Text> : null}
-      {onAdd ? <AddRow label="Add reminder" onPress={onAdd} /> : null}
       <Fold label="Completed" count={done.length}>{done.map((o) => <Row key={o.reminder.id} o={o} sub={sub(o)} />)}</Fold>
       <Fold label="Deleted" count={del.length} icon={ICON.trash}>
         {del.map((o) => (

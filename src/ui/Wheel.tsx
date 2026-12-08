@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
 import { C, F } from '../theme';
 
-const H = 40;
+const H = 36;
 
 /** iPhone-alarm style rolling column. Scroll, or tap a value. */
 export function Wheel<V extends string | number>({ values, value, onChange, format = String, label }: { values: V[]; value: V; onChange: (v: V) => void; format?: (v: V) => string; label: string }) {
@@ -20,7 +20,7 @@ export function Wheel<V extends string | number>({ values, value, onChange, form
           const d = Math.abs(i - idx);
           return (
             <Pressable key={String(v)} onPress={() => onChange(v)} style={{ height: H, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: d === 0 ? F.bold : F.medium, fontSize: d === 0 ? 28 : d === 1 ? 22 : 17, color: d === 0 ? C.text : C.muted, opacity: d === 0 ? 1 : d === 1 ? 0.8 : 0.4 }}>{format(v)}</Text>
+              <Text style={{ fontFamily: F.semibold, fontSize: d === 0 ? 22 : d === 1 ? 18 : 15, color: d === 0 ? C.text : C.muted, opacity: d === 0 ? 1 : d === 1 ? 0.75 : 0.4 }}>{format(v)}</Text>
             </Pressable>
           );
         })}

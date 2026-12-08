@@ -16,11 +16,32 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
   return <View style={[s.card, style]}>{children}</View>;
 }
 
-export function CardHeader({ title, note, onNote }: { title: string; note?: string; onNote?: () => void }) {
+export function AddIcon({ onPress, label }: { onPress: () => void; label: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
+      style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon d={ICON.plus} size={16} color={C.accent} width={3} />
+    </Pressable>
+  );
+}
+
+export function CardHeader({ title, note, onNote, onAdd, addLabel }: { title: string; note?: string; onNote?: () => void; onAdd?: () => void; addLabel?: string }) {
   return (
     <View style={s.cardHead}>
-      <Text style={T.h}>{title}</Text>
+      <Text style={[T.h, { flex: 1 }]}>{title}</Text>
       {note ? (onNote ? <Pressable onPress={onNote} hitSlop={10}><Text style={T.note}>{note}</Text></Pressable> : <Text style={T.note}>{note}</Text>) : null}
+      {onAdd ? <AddIcon onPress={onAdd} label={addLabel ?? 'Add'} /> : null}
+    </View>
+  );
+}
+
+/** Heading above a card (a day, a shop) with an optional count and +. */
+export function SectionHead({ title, note, onAdd, addLabel }: { title: string; note?: string; onAdd?: () => void; addLabel?: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 }}>
+      <Text style={[T.h, { fontSize: 19, flex: 1 }]}>{title}</Text>
+      {note ? <Text style={T.note}>{note}</Text> : null}
+      {onAdd ? <AddIcon onPress={onAdd} label={addLabel ?? 'Add'} /> : null}
     </View>
   );
 }
@@ -126,7 +147,7 @@ export function Avatar({ name, color, size = 32 }: { name: string; color: string
 
 const s = StyleSheet.create({
   card: { borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingBottom: 4 },
-  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderBottomWidth: 1, borderBottomColor: C.divider },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderBottomWidth: 1, borderBottomColor: C.divider },
   pill: { height: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: C.pill, justifyContent: 'center' },
   pillText: { fontFamily: F.heavy, fontSize: 12, color: C.accent },
   swipeBg: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: C.danger, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, paddingRight: 18 },

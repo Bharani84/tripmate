@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../ui/Screen';
-import { AddRow, Card, Fold, SwipeRow, T, Tick } from '../../ui/kit';
+import { Button, Card, Fold, SectionHead, SwipeRow, T, Tick } from '../../ui/kit';
 import { useToast } from '../../ui/Toast';
 import { useStore, ShopItem } from '../../lib/store';
 import { C, ICON } from '../../theme';
@@ -23,17 +23,26 @@ function Row({ b }: { b: ShopItem }) {
 export default function Shopping() {
   const st = useStore(), router = useRouter();
   const add = (shop: string) => router.push({ pathname: '/add-item', params: { shop } });
+  // Only show shops that have something in them (bought or deleted items still count, so Undo/Restore stay reachable).
+  const used = [...SHOPS, ...st.shopping.map((b) => b.shop).filter((x) => !SHOPS.includes(x))].filter((x, i, a) => a.indexOf(x) === i && st.shopping.some((b) => b.shop === x));
   return (
     <Screen title="Shopping" icon={ICON.buy} onAdd={() => add('Supermarket')} addLabel="Add shopping item">
-      {SHOPS.map((shop) => {
+      {used.length === 0 ? (
+        <Card style={{ alignItems: 'flex-start', gap: 12 }}>
+          <Text style={T.body}>Your list is empty.</Text>
+          <Text style={T.note}>Add an item and pick the shop (Supermarket, Pharmacy or Online). Each shop shows up here once it has something in it.</Text>
+          <Button label="Add item" onPress={() => add('Supermarket')} />
+        </Card>
+      ) : null}
+      {used.map((shop) => {
         const xs = st.shopping.filter((b) => b.shop === shop);
         const open = xs.filter((b) => !b.deleted_at && !b.bought), done = xs.filter((b) => !b.deleted_at && b.bought), del = xs.filter((b) => b.deleted_at);
         return (
           <View key={shop} style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}><Text style={[T.h, { fontSize: 19 }]}>{shop}</Text><Text style={T.note}>{open.length} left</Text></View>
+            <SectionHead title={shop} note={`${open.length} left`} onAdd={() => add(shop)} addLabel={`Add item to ${shop}`} />
             <Card>
               {open.map((b) => <Row key={b.id} b={b} />)}
-              <AddRow square label="Add item" onPress={() => add(shop)} />
+              {open.length === 0 ? <Text style={[T.note, { paddingVertical: 10 }]}>All bought. Tap + to add more.</Text> : null}
               <Fold label="Completed" count={done.length}>{done.map((b) => <Row key={b.id} b={b} />)}</Fold>
               <Fold label="Deleted" count={del.length} icon={ICON.trash}>
                 {del.map((b) => (
