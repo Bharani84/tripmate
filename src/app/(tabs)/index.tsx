@@ -12,8 +12,7 @@ import { useNow } from '../../lib/useNow';
 import { dateKey, nextUp, repeatLabel, timeLabel, toMin } from '../../lib/recurrence';
 import { C, F, ICON } from '../../theme';
 
-function soon(time: string, now: Date) {
-  const d = toMin(time) - (now.getHours() * 60 + now.getMinutes());
+function soon(d: number) {
   return d <= 0 ? 'now' : d < 60 ? `in ${d} min` : `in ${Math.floor(d / 60)} h${d % 60 ? ' ' + (d % 60) + ' min' : ''}`;
 }
 
@@ -54,15 +53,15 @@ function Next() {
   const st = useStore(), now = useNow(), toast = useToast();
   const n = st.me ? nextUp(st.reminders, st.log, now, st.me) : null;
   if (!n) return null;
-  const r = n.occ.reminder, today = dateKey(now);
+  const r = n.occ.reminder;
   const mark = (action: 'done' | 'skipped') => {
     const many = r.time_mode === 'between' && !n.isLast;
-    st.logAction(r.id, today, many ? n.time : null, action);
-    if (action === 'skipped') toast('Skipped: ' + r.title, () => st.logAction(r.id, today, many ? n.time : null, 'undone'));
+    st.logAction(r.id, n.occ.date, many ? n.time : null, action);
+    if (action === 'skipped') toast('Skipped: ' + r.title, () => st.logAction(r.id, n.occ.date, many ? n.time : null, 'undone'));
   };
   return (
     <Card>
-      <CardHeader title="Next" note={soon(n.time, now)} />
+      <CardHeader title="Next" note={soon(n.inMin)} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 }}>
         <View style={{ flex: 1 }}><Text style={T.title}>{r.title}</Text><Text style={T.sub}>{st.personName(r.for_user)} · {timeLabel(n.time)}</Text></View>
         <Pressable accessibilityLabel="Skip" onPress={() => mark('skipped')} style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Icon d={ICON.skip} size={16} color={C.sub} /></Pressable>

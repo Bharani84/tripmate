@@ -65,12 +65,20 @@ export function occursOn(r: Reminder, date: string): boolean {
 }
 
 /** Every ring of the day, as HH:MM. All-day reminders have none. */
-export function fireTimes(r: Reminder): string[] {
+/** A "between" window whose end is earlier than its start runs past midnight (e.g. 9 PM to 6 AM). */
+export const isOvernight = (r: Reminder) => !r.all_day && r.time_mode === 'between' && !!r.at_time && !!r.end_time && toMin(r.end_time) < toMin(r.at_time);
+/** Minutes after midnight of the occurrence's day. Can go past 1440 for overnight windows. */
+export function fireMins(r: Reminder): number[] {
   if (r.all_day || !r.at_time) return [];
-  if (r.time_mode === 'once' || !r.end_time || !r.every_min) return [r.at_time.slice(0, 5)];
-  const out: string[] = [];
-  for (let t = toMin(r.at_time); t <= toMin(r.end_time); t += r.every_min) out.push(fromMin(t));
+  if (r.time_mode === 'once' || !r.end_time || !r.every_min) return [toMin(r.at_time)];
+  const a = toMin(r.at_time), b = toMin(r.end_time) + (isOvernight(r) ? 1440 : 0);
+  const out: number[] = [];
+  for (let t = a; t <= b; t += r.every_min) out.push(t);
   return out;
+}
+/** Clock times ("HH:MM") of each ring, in order. */
+export function fireTimes(r: Reminder): string[] {
+  return fireMins(r).map((m) => fromMin(m % 1440));
 }
 
 export function occurrence(r: Reminder, date: string, log: LogEntry[]): Occurrence {
@@ -105,13 +113,19 @@ export function itemsForDate(rems: Reminder[], log: LogEntry[], date: string, sh
 
 /** The next ring from now, for the Next card. */
 export function nextUp(rems: Reminder[], log: LogEntry[], now: Date, me?: string) {
-  const today = dateKey(now), nowMin = now.getHours() * 60 + now.getMinutes();
-  let best: { occ: Occurrence; time: string; isLast: boolean } | null = null;
-  for (const occ of itemsForDate(rems, log, today)) {
-    if (occ.done || occ.deleted || (me && occ.reminder.for_user !== me)) continue;
-    const fires = fireTimes(occ.reminder);
-    const t = fires.find((f) => toMin(f) >= nowMin && !occ.handled.has(f));
-    if (t && (!best || t < best.time)) best = { occ, time: t, isLast: t === fires[fires.length - 1] };
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  let best: { occ: Occurrence; time: string; isLast: boolean; inMin: number } | null = null;
+  // Yesterday's overnight windows can still be ringing this morning.
+  for (const shift of [-1, 0]) {
+    const k = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + shift));
+    for (const occ of itemsForDate(rems, log, k)) {
+      if (occ.done || occ.deleted || (me && occ.reminder.for_user !== me)) continue;
+      const mins = fireMins(occ.reminder), times = mins.map((m) => fromMin(m % 1440));
+      const i = mins.findIndex((m, j) => m + shift * 1440 >= nowMin && !occ.handled.has(times[j]));
+      if (i < 0) continue;
+      const inMin = mins[i] + shift * 1440 - nowMin;
+      if (!best || inMin < best.inMin) best = { occ, time: times[i], isLast: i === mins.length - 1, inMin };
+    }
   }
   return best;
 }
@@ -122,13 +136,14 @@ export function nextUp(rems: Reminder[], log: LogEntry[], now: Date, me?: string
  */
 export function upcomingRings(rems: Reminder[], log: LogEntry[], from: Date, me: string, days = 2, limit = 60) {
   const out: { reminder: Reminder; date: string; time: string; at: Date }[] = [];
-  for (let i = 0; i <= days; i++) {
+  for (let i = -1; i <= days; i++) {
     const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i), k = dateKey(d);
     for (const occ of itemsForDate(rems.filter((r) => r.for_user === me), log, k)) {
       if (occ.done || occ.deleted) continue;
-      for (const t of fireTimes(occ.reminder)) {
+      for (const m of fireMins(occ.reminder)) {
+        const t = fromMin(m % 1440);
         if (occ.handled.has(t)) continue;
-        const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(toMin(t) / 60), toMin(t) % 60);
+        const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m);
         if (at > from) out.push({ reminder: occ.reminder, date: k, time: t, at });
       }
     }
@@ -153,6 +168,7 @@ export const isRepeating = (r: Pick<Reminder, 'repeat' | 'repeat_days'>) => r.re
 export function windowText(r: Reminder): string {
   if (r.all_day || r.time_mode !== 'between' || !r.at_time || !r.end_time) return '';
   const a = timeLabel(r.at_time).replace(':00', ''), b = timeLabel(r.end_time).replace(':00', '');
+  if (isOvernight(r)) return `${a}–${b} next day`;
   return a.slice(-2) === b.slice(-2) ? a.slice(0, -3) + '–' + b : a + '–' + b;
 }
 

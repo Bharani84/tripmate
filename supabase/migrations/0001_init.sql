@@ -78,7 +78,7 @@ create table public.reminders (
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   check (all_day or at_time is not null),
-  check (time_mode = 'once' or (end_time > at_time and every_min is not null))
+  constraint reminders_between_check check (time_mode = 'once' or (end_time is not null and end_time <> at_time and every_min is not null))
 );
 create index on public.reminders (for_user) where deleted_at is null;
 create index on public.reminders (created_by) where deleted_at is null;

@@ -59,3 +59,15 @@ test('labels', () => {
   assert.equal(timeText(base), 'Every 1 h');
   assert.equal(timeText(once), '8:00 AM');
 });
+test('overnight window runs past midnight and rings the next morning', () => {
+  const night = { ...base, id: 'n1', at_time: '21:00', end_time: '06:00', every_min: 180 };
+  assert.deepEqual(fireTimes(night), ['21:00', '00:00', '03:00', '06:00']);
+  // 2 AM on Dec 8: yesterday's window still rings at 3 AM
+  const n = nextUp([night], [], new Date(2026, 11, 8, 2, 0));
+  assert.equal(n.time, '03:00'); assert.equal(n.occ.date, '2026-12-07'); assert.equal(n.inMin, 60);
+  // 11 PM: next ring is midnight, 60 min away
+  assert.equal(nextUp([night], [], new Date(2026, 11, 7, 23, 0)).inMin, 60);
+  const rings = upcomingRings([night], [], new Date(2026, 11, 7, 22, 0), 'L', 0);
+  assert.deepEqual(rings.map((x) => x.at.getHours()), [0, 3, 6]);
+  assert.equal(rings[0].at.getDate(), 8);
+});
