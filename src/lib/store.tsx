@@ -99,7 +99,7 @@ interface Store extends State {
   logAction: (reminderId: string, date: string, fireTime: string | null, action: LogAction) => Promise<void>;
   respond: (reminderId: string, accept: boolean, alwaysTrust: boolean) => Promise<void>;
   setTrust: (personId: string, on: boolean) => Promise<void>;
-  addShop: (name: string, shop: string) => Promise<void>;
+  addShops: (names: string[], shop: string) => Promise<void>;
   toggleShop: (id: string) => Promise<void>;
   removeShop: (id: string, deleted: boolean) => Promise<void>;
   createInvite: () => Promise<string | null>;
@@ -267,12 +267,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (supabase) await supabase.from('trust').upsert({ user_id: stRef.current.me, trusted_id: personId, auto_accept: on });
     },
 
-    addShop: async (name, shop) => {
+    addShops: async (names, shop) => {
       if (!(await fresh())) return EXPIRED as never;
-      const circle = stRef.current.circles[0]?.id; if (!circle || !name.trim()) return;
-      const item: ShopItem = { id: uid(), circle_id: circle, name: name.trim(), shop, bought: false, deleted_at: null };
-      patch((s) => ({ shopping: s.shopping.concat([item]) }));
-      if (supabase) { await supabase.from('shopping_items').insert({ circle_id: circle, name: item.name, shop, added_by: stRef.current.me }); await load(); }
+      const circle = stRef.current.circles[0]?.id;
+      const clean = names.map((n) => n.trim()).filter(Boolean);
+      if (!circle || !clean.length) return;
+      const items: ShopItem[] = clean.map((name) => ({ id: uid(), circle_id: circle, name, shop, bought: false, deleted_at: null }));
+      patch((s) => ({ shopping: s.shopping.concat(items) }));
+      if (supabase) { await supabase.from('shopping_items').insert(items.map((it) => ({ circle_id: circle, name: it.name, shop, added_by: stRef.current.me }))); await load(); }
     },
     toggleShop: async (id) => {
       if (!(await fresh())) return EXPIRED as never;
