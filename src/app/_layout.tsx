@@ -5,7 +5,18 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_7
 import { StoreProvider, useStore } from '../lib/store';
 import { ToastProvider } from '../ui/Toast';
 import { SignIn } from '../ui/SignIn';
+import { Platform } from 'react-native';
 import { C } from '../theme';
+
+// Web only: no browser focus boxes or tap flashes. Typing shows just the cursor (in the app's teal).
+if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getElementById('tm-css')) {
+  const el = document.createElement('style');
+  el.id = 'tm-css';
+  el.textContent = `input, textarea, [contenteditable] { outline: none !important; box-shadow: none !important; caret-color: ${C.accent}; }
+*:focus, *:focus-visible { outline: none !important; }
+* { -webkit-tap-highlight-color: transparent; }`;
+  document.head.appendChild(el);
+}
 
 function Gate() {
   const st = useStore(), path = usePathname(), router = useRouter();
