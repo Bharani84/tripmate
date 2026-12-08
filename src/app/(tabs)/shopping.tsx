@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../ui/Screen';
-import { Button, Card, Fold, SectionHead, T, useStay } from '../../ui/kit';
+import { Button, Card, CardHeader, Fold, T, useStay } from '../../ui/kit';
 import { ShopRow } from '../../ui/ShopRow';
 import { useStore } from '../../lib/store';
 import { C, ICON } from '../../theme';
@@ -26,9 +26,9 @@ export default function Shopping() {
         const xs = st.shopping.filter((b) => b.shop === shop);
         const open = xs.filter((b) => !b.deleted_at && (!b.bought || stay.has(b.id))), done = xs.filter((b) => !b.deleted_at && b.bought && !stay.has(b.id)), del = xs.filter((b) => b.deleted_at);
         return (
-          <View key={shop} style={{ gap: 8 }}>
-            <SectionHead title={shop} note={`${open.filter((b) => !b.bought).length} left`} onAdd={() => add(shop)} addLabel={`Add item to ${shop}`} />
+          <View key={shop}>
             <Card>
+              <CardHeader title={shop} note={`${open.filter((b) => !b.bought).length} left`} onAdd={() => add(shop)} addLabel={`Add item to ${shop}`} />
               {open.map((b) => <ShopRow key={b.id} b={b} onTick={() => stay.add(b.id)} />)}
               {open.length === 0 ? <Text style={[T.note, { paddingVertical: 10 }]}>All bought. Tap + to add more.</Text> : null}
               <Fold label="Completed" count={done.length}>{done.map((b) => <ShopRow key={b.id} b={b} />)}</Fold>

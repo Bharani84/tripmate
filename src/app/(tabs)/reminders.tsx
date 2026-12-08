@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../ui/Screen';
-import { Card, SectionHead, T } from '../../ui/kit';
+import { Card, CardHeader, T } from '../../ui/kit';
 import { Calendar } from '../../ui/Calendar';
 import { ReminderList } from '../../ui/ReminderList';
 import { useStore } from '../../lib/store';
@@ -40,9 +40,11 @@ export default function Reminders() {
   const days = sel === today ? [today, tom] : [sel];
   const upcoming = Array.from({ length: span }, (_, i) => dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i))).filter((k) => left(k) > 0);
   const section = (d: string, note?: string) => (
-    <View key={d} style={{ gap: 8 }}>
-      <SectionHead title={label(d)} note={note} onAdd={d >= today ? () => add(d) : undefined} addLabel={`Add reminder for ${label(d)}`} />
-      <Card><ReminderList date={d} emptyText={d >= today ? 'Nothing planned. Tap + to add.' : 'Nothing on this day.'} /></Card>
+    <View key={d}>
+      <Card>
+        <CardHeader title={label(d)} note={note} onAdd={d >= today ? () => add(d) : undefined} addLabel={`Add reminder for ${label(d)}`} />
+        <ReminderList date={d} emptyText={d >= today ? 'Nothing planned. Tap + to add.' : 'Nothing on this day.'} />
+      </Card>
     </View>
   );
   return (
@@ -51,8 +53,7 @@ export default function Reminders() {
       {view === 'cal' ? (
         <>
           <Card style={{ paddingBottom: 10 }}>
-            <Calendar month={month} selected={sel} onPick={setSel} onMonth={setMonth} count={left} onToday={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
-            <Text style={[T.note, { textAlign: 'center', marginTop: 4 }]}>The small number shows how many reminders are left that day.</Text>
+            <Calendar month={month} selected={sel} onPick={setSel} onMonth={setMonth} onToday={() => { setSel(today); setMonth(today.slice(0, 7)); }} />
           </Card>
           {days.map((d) => section(d))}
         </>
