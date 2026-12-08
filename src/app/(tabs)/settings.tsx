@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Platform, Pressable, Share, Text, TextInput, View } from 'react-native';
 import { Screen } from '../../ui/Screen';
-import { Avatar, Button, Card, CardHeader, Switch, T } from '../../ui/kit';
+import { Avatar, Button, Switch, T } from '../../ui/kit';
+import { Sheet, SheetHead } from '../../ui/Sheet';
 import { useToast } from '../../ui/Toast';
 import { useStore } from '../../lib/store';
 import { C, F, ICON } from '../../theme';
+
+const N = { bg: '#F4F5F6', fg: '#3A4550', tile: '#E6E9EC' };
 
 const WEB = process.env.EXPO_PUBLIC_WEB_URL || (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin + (process.env.EXPO_PUBLIC_BASE_PATH ?? '') : '');
 
@@ -30,17 +33,17 @@ export default function Settings() {
 
   return (
     <Screen title="Settings" icon={ICON.set}>
-      <Card>
-        <CardHeader title="Your name" />
+      <Sheet tone={N}>
+        <SheetHead tone={N} title="Your name" />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}>
           <TextInput value={name} onChangeText={setName} placeholder="How your family sees you" placeholderTextColor={C.muted}
             style={{ flex: 1, minWidth: 0, outlineWidth: 0, height: 44, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 12, fontFamily: F.semibold, fontSize: 15, color: C.text }} />
           <Button label="Save" disabled={!name.trim()} onPress={() => { st.setMyName(name); toast('Name saved'); setName(''); }} />
         </View>
-      </Card>
+      </Sheet>
 
-      <Card>
-        <CardHeader title="Invite family" />
+      <Sheet tone={N}>
+        <SheetHead tone={N} title="Invite family" />
         <Text style={[T.sub, { paddingTop: 10 }]}>Send one link to your family WhatsApp group. Everyone who taps it joins, and you can send each other reminders.</Text>
         <Button label="Share invite link" onPress={invite} style={{ marginVertical: 12 }} />
         {link ? <Text selectable style={[T.sub, { marginBottom: 10 }]}>{link} · works for 7 days</Text> : null}
@@ -50,10 +53,10 @@ export default function Settings() {
             style={{ flex: 1, minWidth: 0, outlineWidth: 0, height: 44, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 12, fontFamily: F.semibold, fontSize: 15, color: C.text }} />
           <Button label="Join" kind="outline" disabled={!code.trim()} onPress={join} />
         </View>
-      </Card>
+      </Sheet>
 
-      <Card>
-        <CardHeader title="Auto-accept reminders from" />
+      <Sheet tone={N}>
+        <SheetHead tone={N} title="Auto-accept reminders from" />
         <Text style={[T.sub, { paddingTop: 10, paddingBottom: 4 }]}>Reminders from these people go straight to your list. Anyone else asks you first.</Text>
         {others.length ? others.map((p) => {
           const on = !!st.trust[p.id];
@@ -65,13 +68,13 @@ export default function Settings() {
             </View>
           );
         }) : <Text style={[T.sub, { paddingVertical: 12, fontSize: 14 }]}>Nobody yet. Share the invite link above.</Text>}
-      </Card>
+      </Sheet>
 
-      <Card>
-        <CardHeader title="Account" />
+      <Sheet tone={N}>
+        <SheetHead tone={N} title="Account" />
         <Text style={[T.sub, { paddingVertical: 10 }]}>{st.demo ? 'Demo mode: sample data, nothing is saved.' : st.session?.user.email}</Text>
         {!st.demo ? <Pressable onPress={st.signOut} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontFamily: F.bold, color: C.danger }}>Sign out</Text></Pressable> : null}
-      </Card>
+      </Sheet>
     </Screen>
   );
 }

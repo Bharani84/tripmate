@@ -64,7 +64,7 @@ export function Pill({ text }: { text: string }) {
 
 /** Swipe left to show a Delete button. Nothing is deleted until the button is tapped. */
 const REVEAL = 92;
-export function SwipeRow({ children, onDelete }: { children: ReactNode; onDelete: () => void }) {
+export function SwipeRow({ children, onDelete, bg = C.card }: { children: ReactNode; onDelete: () => void; bg?: string }) {
   const x = useRef(new Animated.Value(0)).current;
   const base = useRef(0);
   const [open, setOpen] = useState(false);
@@ -83,7 +83,7 @@ export function SwipeRow({ children, onDelete }: { children: ReactNode; onDelete
           <Icon d={ICON.trash} size={18} color="#FFFFFF" width={2.4} /><Text style={s.swipeText}>Delete</Text>
         </Pressable>
       </View>
-      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: C.card }}>
+      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: bg }}>
         {children}
         {open ? <Pressable onPress={() => snap(0)} accessibilityLabel="Close" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} /> : null}
       </Animated.View>

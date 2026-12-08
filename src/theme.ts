@@ -28,6 +28,20 @@ export const F = {
 };
 
 
+// Colour per group (sheet background, accent, icon tile).
+export const SHEET = {
+  rem: { bg: '#EEF6F6', fg: '#0E7F86', tile: '#DCEEEE' },
+  cal: { bg: '#EEF2F9', fg: '#3E5C8A', tile: '#DDE5F2' },
+  buy: { bg: '#FBF6EE', fg: '#C7771A', tile: '#F6E6CF' },
+  inbox: { bg: '#F2F0FA', fg: '#5B4FBB', tile: '#E3DFF5' },
+};
+export const SHOP_SHEET: Record<string, { bg: string; fg: string; tile: string }> = {
+  Supermarket: { bg: '#EDF6EA', fg: '#3F8A2E', tile: '#D8ECD1' },
+  Pharmacy: { bg: '#F3EEFB', fg: '#7A4FC0', tile: '#E4D8F6' },
+  Online: { bg: '#FBF6EE', fg: '#C7771A', tile: '#F6E6CF' },
+};
+export const shopSheet = (shop: string) => SHOP_SHEET[shop] ?? SHEET.buy;
+
 export const PEOPLE_COLORS = ['#0E7F86', '#B0306A', '#1D5FAF', '#7A5200', '#2A8550', '#6B4FBB'];
 
 // SVG paths shared with the mockup.
@@ -41,4 +55,8 @@ export const ICON = {
   skip: 'M6 5l8 7-8 7zM18 5v14',
   chevron: 'M9 6l6 6-6 6',
   trash: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
+  store: 'M4 9l1.5-5h13L20 9M4 9h16v2a3 3 0 0 1-5.3 2 3 3 0 0 1-5.4 0A3 3 0 0 1 4 11zM5.5 13.5V20h13v-6.5',
+  pill: 'M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7zM7 10l7 7',
+  box: 'M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5L12 12l8.5-4.5M12 12v9',
+  inbox: 'M4 13l2.5-8h11L20 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 13h5l1 2h4l1-2h5',
 };

@@ -2,19 +2,20 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../ui/Screen';
-import { Avatar, Button, Card, CardHeader, Fold, Tick, T, useStay } from '../../ui/kit';
+import { Avatar, Button, T, useStay } from '../../ui/kit';
+import { Sheet, SheetHead, PeopleKey } from '../../ui/Sheet';
+import { Timeline } from '../../ui/Timeline';
+import { useDayItems } from '../../ui/ReminderList';
 import { ShopRow } from '../../ui/ShopRow';
-import { ReminderList, useDayItems } from '../../ui/ReminderList';
 import { useToast } from '../../ui/Toast';
 import { Icon } from '../../ui/Icon';
 import { useStore } from '../../lib/store';
 import { useNow } from '../../lib/useNow';
-import { dateKey, nextUp, repeatLabel, timeLabel, toMin } from '../../lib/recurrence';
-import { C, F, ICON } from '../../theme';
+import { dateKey, repeatLabel, timeLabel } from '../../lib/recurrence';
+import { C, F, ICON, SHEET } from '../../theme';
 
-function soon(d: number) {
-  return d <= 0 ? 'now' : d < 60 ? `in ${d} min` : `in ${Math.floor(d / 60)} h${d % 60 ? ' ' + (d % 60) + ' min' : ''}`;
-}
+const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 function Inbox() {
   const st = useStore(), toast = useToast();
@@ -22,14 +23,14 @@ function Inbox() {
   const items = st.reminders.filter((r) => r.status === 'pending' && r.for_user === st.me && r.created_by !== st.me);
   if (!items.length) return null;
   return (
-    <Card style={{ borderColor: C.border, borderWidth: 1.5 }}>
-      <CardHeader title="New for you" note={`${items.length} waiting`} />
+    <Sheet tone={SHEET.inbox}>
+      <SheetHead tone={SHEET.inbox} icon={ICON.inbox} title="New for you" note={`${items.length} waiting`} />
       {items.map((r) => {
         const from = st.personName(r.created_by), on = !!always[r.id];
         const tomK = dateKey(new Date(Date.now() + 864e5));
         const when = `${r.start_date === dateKey(new Date()) ? 'Today' : r.start_date === tomK ? 'Tomorrow' : new Date(r.start_date + 'T00:00').toDateString().slice(0, 10)} ${r.at_time ? timeLabel(r.at_time) : 'All day'}${repeatLabel(r) !== 'Never' ? ' · ' + repeatLabel(r) : ''}`;
         return (
-          <View key={r.id} style={{ paddingVertical: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: C.divider }}>
+          <View key={r.id} style={{ paddingVertical: 12, gap: 10, }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Avatar name={from} color={st.personColor(r.created_by)} size={36} />
               <View style={{ flex: 1 }}><Text style={T.title}>{r.title}</Text><Text style={T.sub}>From {from} · {when}</Text></View>
@@ -45,61 +46,32 @@ function Inbox() {
           </View>
         );
       })}
-    </Card>
-  );
-}
-
-function Next() {
-  const st = useStore(), now = useNow(), toast = useToast();
-  const n = st.me ? nextUp(st.reminders, st.log, now, st.me) : null;
-  if (!n) return null;
-  const r = n.occ.reminder;
-  const mark = (action: 'done' | 'skipped') => {
-    const many = r.time_mode === 'between' && !n.isLast;
-    st.logAction(r.id, n.occ.date, many ? n.time : null, action);
-    if (action === 'skipped') toast('Skipped: ' + r.title, () => st.logAction(r.id, n.occ.date, many ? n.time : null, 'undone'));
-  };
-  return (
-    <Card>
-      <CardHeader title="Next" note={soon(n.inMin)} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 }}>
-        <View style={{ flex: 1 }}><Text style={T.title}>{r.title}</Text><Text style={T.sub}>{st.personName(r.for_user)} · {timeLabel(n.time)}</Text></View>
-        <Pressable accessibilityLabel="Skip" onPress={() => mark('skipped')} style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Icon d={ICON.skip} size={16} color={C.sub} /></Pressable>
-        <Pressable accessibilityLabel="Done" onPress={() => mark('done')} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}><Icon d={ICON.check} size={16} color="#FFFFFF" width={3} /></Pressable>
-      </View>
-    </Card>
+    </Sheet>
   );
 }
 
 export default function Home() {
-  const st = useStore(), router = useRouter(), now = useNow();
-  const today = dateKey(now), tom = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
-  const items = useDayItems(today).filter((o) => !o.deleted);
-  const add = (date: string) => router.push({ pathname: '/reminder', params: { date } });
-  const stay = useStay();
+  const st = useStore(), router = useRouter(), now = useNow(), stay = useStay();
+  const today = dateKey(now);
+  const left = useDayItems(today).filter((o) => !o.done && !o.deleted).length;
   const buy = st.shopping.filter((b) => !b.deleted_at && !b.bought);
   const shown = st.shopping.filter((b) => !b.deleted_at && (!b.bought || stay.has(b.id)));
-  const bought = st.shopping.filter((b) => !b.deleted_at && b.bought && !stay.has(b.id));
+  const R = SHEET.rem, B = SHEET.buy;
   return (
-    <Screen title="Tripmate" icon={ICON.home}>
-      {st.demo ? <Text style={[T.sub, { textAlign: 'center' }]}>Demo mode · sample family data</Text> : null}
+    <Screen title="Today" subtitle={`${WD[now.getDay()]}, ${MN[now.getMonth()]} ${now.getDate()}`}>
+      {st.demo ? <Text style={{ fontFamily: F.medium, fontSize: 12, color: C.muted, paddingHorizontal: 22, marginTop: -6 }}>Demo mode, sample family</Text> : null}
       <Inbox />
-      <Next />
-      <Card>
-        <CardHeader title="Today" note={`${items.filter((o) => o.done).length} of ${items.length} done`} onAdd={() => add(today)} addLabel="Add reminder for today" />
-        <ReminderList date={today} emptyText="Nothing for today yet. Tap + to add one." />
-      </Card>
-      <Card>
-        <CardHeader title="Tomorrow" note="See all" onNote={() => router.push('/reminders')} onAdd={() => add(tom)} addLabel="Add reminder for tomorrow" />
-        <ReminderList date={tom} emptyText="Nothing planned yet." />
-      </Card>
-      <Card>
-        <CardHeader title="Shopping" note={`${buy.length} left`} onNote={() => router.push('/shopping')} onAdd={() => router.push({ pathname: '/add-item', params: {} })} addLabel="Add shopping item" />
-        {shown.slice(0, 6).map((b) => <ShopRow key={b.id} b={b} showShop onTick={() => stay.add(b.id)} />)}
-        {shown.length > 6 ? <Text onPress={() => router.push('/shopping')} style={[T.note, { paddingVertical: 12 }]}>See all {shown.length} items</Text> : null}
-        {!shown.length ? <Text style={[T.sub, { paddingVertical: 14, fontSize: 14 }]}>Nothing to buy. Tap + to add.</Text> : null}
-        <Fold label="Completed" count={bought.length}>{bought.map((b) => <ShopRow key={b.id} b={b} showShop />)}</Fold>
-      </Card>
+      <Sheet tone={R}>
+        <SheetHead tone={R} icon={ICON.rem} title="Reminders" note={left ? `${left} left` : undefined} onAdd={() => router.push({ pathname: '/reminder', params: { date: today } })} addLabel="Add reminder" onPress={() => router.push('/reminders')} />
+        <PeopleKey />
+        <Timeline date={today} bg={R.bg} emptyText="Nothing left for today. Tap + to add." />
+      </Sheet>
+      <Sheet tone={B}>
+        <SheetHead tone={B} icon={ICON.buy} title="Shopping" note={buy.length ? `${buy.length} left` : undefined} onAdd={() => router.push({ pathname: '/add-item', params: {} })} addLabel="Add shopping item" onPress={() => router.push('/shopping')} />
+        {shown.slice(0, 8).map((b) => <ShopRow key={b.id} b={b} showShop bg={B.bg} onTick={() => stay.add(b.id)} />)}
+        {shown.length > 8 ? <Text onPress={() => router.push('/shopping')} style={{ fontFamily: F.semibold, fontSize: 14, color: B.fg, paddingVertical: 8 }}>See all {shown.length}</Text> : null}
+        {!shown.length ? <Text style={{ fontFamily: F.medium, fontSize: 15, color: C.sub, paddingVertical: 8 }}>Nothing to buy. Tap + to add.</Text> : null}
+      </Sheet>
     </Screen>
   );
 }

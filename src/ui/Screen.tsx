@@ -1,33 +1,26 @@
 import { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, F, ICON } from '../theme';
-import { Icon } from './Icon';
+import { C, F } from '../theme';
 
-export function Screen({ title, icon, onAdd, addLabel, children }: { title: string; icon: string; onAdd?: () => void; addLabel?: string; children: ReactNode }) {
+/** Plain white screen with a big title and a small line under it. */
+export function Screen({ title, subtitle, children }: { title: string; subtitle?: string; icon?: string; onAdd?: () => void; addLabel?: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <View style={s.titleRow}>
-          <View style={s.badge}><Icon d={icon} color="#FFFFFF" /></View>
-          <Text style={s.title}>{title}</Text>
+    <View style={{ flex: 1, backgroundColor: C.card }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: 40, gap: 10 }}>
+        <View style={s.head}>
+          <Text style={s.title} accessibilityRole="header">{title}</Text>
+          {subtitle ? <Text style={s.sub}>{subtitle}</Text> : null}
         </View>
-        {onAdd ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={addLabel} onPress={onAdd} style={s.plus}>
-            <Icon d={ICON.plus} color="#FFFFFF" width={2.6} />
-          </Pressable>
-        ) : null}
-      </View>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>{children}</ScrollView>
+        {children}
+      </ScrollView>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  badge: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: F.bold, fontSize: 22, color: C.text },
-  plus: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+  head: { paddingHorizontal: 22, paddingBottom: 6 },
+  title: { fontFamily: F.heavy, fontSize: 32, letterSpacing: -0.8, color: C.text },
+  sub: { fontFamily: F.medium, fontSize: 15, color: C.sub, marginTop: 2 },
 });
