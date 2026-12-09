@@ -149,3 +149,25 @@ test('every 2 days for a month, and a weekly weekend window', () => {
   assert.deepEqual(fireTimes(wk, '2026-12-12'), ['06:00', '18:00']);
   assert.deepEqual(fireTimes(wk, '2026-12-13'), ['06:00', '18:00']);
 });
+
+test('an invite expires once its time has passed', async () => {
+  const { inviteExpired } = await import('./recurrence.ts');
+  const at11 = { ...once, start_date: '2026-12-09', at_time: '11:00' };
+  assert.equal(inviteExpired(at11, new Date(2026, 11, 9, 10, 59)), false);
+  assert.equal(inviteExpired(at11, new Date(2026, 11, 9, 11, 0)), true);
+  assert.equal(inviteExpired(at11, new Date(2026, 11, 10, 8, 0)), true);
+  // A window is still live until it ends; overnight runs into the next morning.
+  const win = { ...base, start_date: '2026-12-09', repeat: 'never', repeat_days: [], at_time: '22:00', end_time: '06:00' };
+  assert.equal(inviteExpired(win, new Date(2026, 11, 10, 5, 0)), false);
+  assert.equal(inviteExpired(win, new Date(2026, 11, 10, 6, 0)), true);
+  // Multi-day window: until its end date and time.
+  const trip = { ...win, at_time: '09:00', end_time: '18:00', end_date: '2026-12-12' };
+  assert.equal(inviteExpired(trip, new Date(2026, 11, 11, 12, 0)), false);
+  assert.equal(inviteExpired(trip, new Date(2026, 11, 12, 18, 0)), true);
+  // All day lasts the whole day.
+  const allDay = { ...at11, all_day: true, at_time: null };
+  assert.equal(inviteExpired(allDay, new Date(2026, 11, 9, 23, 59)), false);
+  assert.equal(inviteExpired(allDay, new Date(2026, 11, 10, 0, 0)), true);
+  // Repeating reminders always have another day coming.
+  assert.equal(inviteExpired(base, new Date(2027, 5, 1)), false);
+});

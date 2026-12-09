@@ -2,7 +2,7 @@
 // otherwise runs a demo with sample people so the screens can be tried without an account.
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { supabase, hasBackend } from './supabase';
 import { dateKey, LogAction, LogEntry, Reminder } from './recurrence';
 import { PEOPLE_COLORS } from '../theme';
@@ -97,7 +97,8 @@ interface Store extends State {
   updateReminder: (id: string, input: Partial<ReminderInput>) => Promise<string | null>;
   deleteReminder: (id: string, deleted: boolean) => Promise<void>;
   logAction: (reminderId: string, date: string, fireTime: string | null, action: LogAction) => Promise<void>;
-  respond: (reminderId: string, accept: boolean, alwaysTrust: boolean) => Promise<void>;
+  /** Accept or decline an invite. Returns 'gone' if the sender took it back meanwhile. */
+  respond: (reminderId: string, accept: boolean, alwaysTrust: boolean) => Promise<'gone' | null>;
   setTrust: (personId: string, on: boolean) => Promise<void>;
   addShops: (names: string[], shop: string) => Promise<void>;
   toggleShop: (id: string) => Promise<void>;
@@ -171,7 +172,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reminder_log' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'shopping_items' }, kick)
       .subscribe();
-    return () => { clearTimeout(timer); supabase?.removeChannel(ch); };
+    // Phones pause the app in the background and the live link drops, so changes made meanwhile
+    // (like a reminder the sender took back) are missed. Catch up whenever the app comes back.
+    const app = AppState.addEventListener('change', (s) => { if (s === 'active') kick(); });
+    const web = Platform.OS === 'web' && typeof window !== 'undefined';
+    const back = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') kick(); };
+    if (web) { window.addEventListener('focus', back); window.addEventListener('pageshow', back); }
+    return () => {
+      clearTimeout(timer); supabase?.removeChannel(ch); app.remove();
+      if (web) { window.removeEventListener('focus', back); window.removeEventListener('pageshow', back); }
+    };
   }, [session, load]);
 
   // ----- actions -----
@@ -253,13 +263,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (supabase) await supabase.from('reminder_log').insert({ reminder_id: reminderId, on_date: date, fire_time: fireTime, action, by_user: stRef.current.me });
     },
     respond: async (reminderId, accept, alwaysTrust) => {
-      if (!(await fresh())) return EXPIRED as never;
+      if (!(await fresh())) return null;
       const r = stRef.current.reminders.find((x) => x.id === reminderId);
       patch((s) => ({ reminders: s.reminders.map((x) => (x.id === reminderId ? { ...x, status: accept ? 'accepted' : 'declined' } : x)),
         trust: accept && alwaysTrust && r ? { ...s.trust, [r.created_by]: true } : s.trust }));
-      if (!supabase) return;
-      await supabase.from('reminders').update({ status: accept ? 'accepted' : 'declined' }).eq('id', reminderId);
+      if (!supabase) return null;
+      // Only answer an invite that still exists: if the sender deleted it, nothing changes.
+      const { data } = await supabase.from('reminders').update({ status: accept ? 'accepted' : 'declined' }).eq('id', reminderId).is('deleted_at', null).select('id');
+      if (data && !data.length) { patch((s) => ({ reminders: s.reminders.filter((x) => x.id !== reminderId) })); await load(); return 'gone'; }
       if (accept && alwaysTrust && r) await supabase.from('trust').upsert({ user_id: stRef.current.me, trusted_id: r.created_by, auto_accept: true });
+      return null;
     },
     setTrust: async (personId, on) => {
       if (!(await fresh())) return EXPIRED as never;

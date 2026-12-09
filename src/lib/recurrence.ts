@@ -269,3 +269,20 @@ export function timeText(r: Reminder): string {
   }
   return timeLabel(r.at_time);
 }
+
+/**
+ * When a one-off reminder is completely over: its last ring (or the end of its window, or the end of
+ * the day for all-day). Repeating reminders always have another day coming, so they return null.
+ */
+export function endsAt(r: Reminder): Date | null {
+  if (isRepeating(r)) return null;
+  const d = parseDate(r.start_date);
+  if (r.all_day || !r.at_time) return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  let day = r.start_date, min = toMin(r.at_time);
+  if (isMultiDay(r)) { day = r.end_date!; min = toMin(r.end_time!); }
+  else if (r.time_mode === 'between' && r.end_time) min = toMin(r.end_time) + (isOvernight(r) ? 1440 : 0);
+  const e = parseDate(day);
+  return new Date(e.getFullYear(), e.getMonth(), e.getDate(), 0, min);
+}
+/** An invite nobody answered in time: its time has passed, so there is nothing left to accept. */
+export const inviteExpired = (r: Reminder, now: Date) => { const e = endsAt(r); return !!e && +e <= +now; };
