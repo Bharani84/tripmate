@@ -8,7 +8,7 @@ import { forMe, useDayItems } from './ReminderList';
 import { useStore } from '../lib/store';
 import { useNow } from '../lib/useNow';
 import { categoryOf } from '../lib/categories';
-import { carriedOver, dateKey, everyLabel, fireMins, fireTimes, isMultiDay, isOvernight, shortDate, isRepeating, Occurrence, parseDate, Reminder, ringTick, timeLabel } from '../lib/recurrence';
+import { carriedOver, dateKey, inviteExpired, everyLabel, fireMins, fireTimes, isMultiDay, isOvernight, shortDate, isRepeating, Occurrence, parseDate, Reminder, ringTick, timeLabel } from '../lib/recurrence';
 
 const RED = '#C2453A';
 /** One reminder sent to several people is stored as one copy per person; show it as one row. */
@@ -102,7 +102,8 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
     const pc = st.personColor(r.for_user), last = i === list.length - 1;
     const tc = gDone ? C.muted : isNext ? pc : inf.missed ? RED : C.sub;
     const waiting = g.filter((x) => x.reminder.status === 'pending').map((x) => st.personName(x.reminder.for_user).split(' ')[0]);
-    const extra = waiting.length ? `waiting for ${waiting.join(', ')}` : '';
+    // Once its time has passed, the invite can't be accepted any more: say so instead of "waiting".
+    const extra = !waiting.length ? '' : inviteExpired(r, now) ? `Not answered by ${waiting.join(', ')}` : `Waiting for ${waiting.join(', ')}`;
     // A window ("between") shows when it starts and finishes.
     const span = r.time_mode === 'between' && !r.all_day && r.at_time && r.end_time
       ? (isMultiDay(r) && r.repeat === 'never' ? `${r.start_date === o.date ? '' : shortDate(r.start_date).slice(5) + ', '}${tight(r.at_time)} to ${r.end_date === o.date ? '' : shortDate(r.end_date!).slice(5) + ', '}${tight(r.end_time)}` : isMultiDay(r) ? `${tight(r.at_time)} to ${tight(r.end_time)}, ${windowDays(r)} later` : `${tight(r.at_time)} to ${tight(r.end_time)}${isOvernight(r) ? ' next day' : ''}`) + `${r.every_min ? `, every ${everyLabel(r.every_min)}` : ''}` : '';
@@ -120,12 +121,14 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
               </View>
             </Pressable>
             <Pressable onPress={() => editGroup(g)} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`}
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: span ? 8 : 0 }}>
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: span || extra ? 8 : 0 }}>
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 17, color: gDone ? C.muted : C.text, textDecorationLine: gDone ? 'line-through' : 'none' }}>
-                  {r.title}{extra ? <Text style={{ fontSize: 13, color: C.muted }}>{'  ' + extra}</Text> : null}
+                  {r.title}
                 </Text>
                 {span ? <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 13, color: C.muted, marginTop: 1 }}>{span}</Text> : null}
+                {/* "Waiting for Lakshmi" goes on its own line, so it fits on a phone. */}
+                {extra ? <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 13, color: C.muted, marginTop: 1 }}>{extra}</Text> : null}
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={{ fontFamily: F.semibold, fontSize: 15, color: timeColor }}>{inf.label}</Text>
@@ -163,9 +166,10 @@ export function Timeline({ date, bg, showFolds, emptyText, look = 'timeline' }: 
             </View>
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 17, color: gDone ? C.muted : C.text, textDecorationLine: gDone ? 'line-through' : 'none' }}>
-                {r.title}{extra ? <Text style={{ fontSize: 13, color: C.muted }}>{'  ' + extra}</Text> : null}
+                {r.title}
               </Text>
               {span ? <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 13, color: C.muted, marginTop: 1 }}>{span}</Text> : null}
+              {extra ? <Text numberOfLines={1} style={{ fontFamily: F.medium, fontSize: 13, color: C.muted, marginTop: 1 }}>{extra}</Text> : null}
             </View>
             {wide && cat.key !== 'general' ? <Text style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden', backgroundColor: gDone ? C.pill : cat.tile, fontFamily: F.semibold, fontSize: 12, color: gDone ? C.muted : cat.fg }}>{cat.name}</Text> : null}
             {isNext ? <Text style={{ fontFamily: F.semibold, fontSize: 13, color: pc }}>{soon(inf.min - nowMin)}</Text> : null}
