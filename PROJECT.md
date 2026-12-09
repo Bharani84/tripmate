@@ -9,11 +9,12 @@ Name: **not final** (working name Tripmate). See section 7.
 
 ## 2. How we work (every change)
 1. Find the step in the build plan (section 4). Build only that step.
-2. Before coding, check section 5 (what this touches). Re-check every listed screen after the change.
-3. Code goes in a shared piece first (`src/lib`, `src/ui`) and the screens reuse it. Don't copy code into a screen.
-4. Tests for logic in `src/lib` (`npm test`). Lint and typecheck before done (see AGENTS.md).
-5. Add one line to section 6 for any decision, including "we chose not to". Add one line to section 9 for any mistake made twice.
-6. One small PR per step. The mockup and spec are updated only when the design changes.
+2. **Show the mockup first.** Before coding a step, add or update its screens in the mockup and get the user's OK. Only then implement.
+3. Before coding, check section 5 (what this touches). Re-check every listed screen after the change.
+4. Code goes in a shared piece first (`src/lib`, `src/ui`) and the screens reuse it. Don't copy code into a screen.
+5. Tests for logic in `src/lib` (`npm test`). Lint and typecheck before done (see AGENTS.md).
+6. Add one line to section 6 for any decision, including "we chose not to". Add one line to section 9 for any mistake made twice.
+7. One small PR per step.
 
 ## 3. Screen map (UI structure)
 ```
@@ -74,6 +75,7 @@ Done means merged and checked on a phone.
 ## 6. Decisions (newest first)
 | Date | Decision | Why / what we said no to |
 |---|---|---|
+| Dec 9 | Every step: mockup first, user OKs it, then code | User asked; avoids building the wrong thing |
 | Dec 9 | Name search continues; working name stays Tripmate (crowded in App Store) | Ourgo/Troopy/All Going rejected: not catchy |
 | Dec 9 | Look like a top-tier native app; real map in the app (MapKit / Google Maps) | User: "not a mock-up feel" |
 | Dec 9 | No "flight" or other plan types. Any plan has tickets, checklist, remind me | One flow for everything; types add screens and confusion |
