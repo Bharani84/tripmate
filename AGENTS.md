@@ -1,3 +1,5 @@
+**Read `PROJECT.md` first:** build plan, decisions, what each change affects, mistakes to avoid. Update it in the same PR as any change it covers.
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
