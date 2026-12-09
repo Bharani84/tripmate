@@ -12,7 +12,7 @@ Name: **not final** (working name Tripmate). See section 7.
 2. Before coding, check section 5 (what this touches). Re-check every listed screen after the change.
 3. Code goes in a shared piece first (`src/lib`, `src/ui`) and the screens reuse it. Don't copy code into a screen.
 4. Tests for logic in `src/lib` (`npm test`). Lint and typecheck before done (see AGENTS.md).
-5. Add one line to section 6 for any decision, including "we chose not to". Add one line to section 8 for any mistake made twice.
+5. Add one line to section 6 for any decision, including "we chose not to". Add one line to section 9 for any mistake made twice.
 6. One small PR per step. The mockup and spec are updated only when the design changes.
 
 ## 3. Screen map (UI structure)
@@ -45,17 +45,17 @@ Done means merged and checked on a phone.
 | 2 | Shopping list: mic, swipe to clear, shops | 0 | done |
 | 3 | **Spaces**: Family (default) + trip cards; every reminder and item gets `space_id` | 1, 2 | next |
 | 4 | One Home across spaces: tags, chips, "for X · from Y" | 1, 2, 3 | |
-| 5 | Trip basics: dates, from, people inside the trip, kids, copy a trip | 3 | |
+| 5 | Trip basics: dates, from, people inside the trip, kids, copy a trip; view-only trip link (no sign-up) | 3 | |
 | 6 | Day plan: timed flow (drive + walk + time there + kids), set time vs "right after" | 5 | |
 | 7 | Change of plans: Move day, Fixed, Plan B, skip me / skip for all, first-free-gap rule | 6 | |
 | 8 | Stays: check-in/out shown on each night | 6 | |
 | 9 | On any plan: checklist, Remind me (uses 1), tickets, time zones | 1, 6 | |
 | 10 | Maps: directions per plan, day route, Google/Apple links | 6, 8 | |
-| 11 | Vote: polls, winner into the plan | 6, 7 | |
+| 11 | Vote: polls, dates poll, "I'm in", winner into the plan | 6, 7 | |
 | 12 | Pack tab (same list component as 2) | 2, 5 | |
 | 13 | Buy → Money: bought sheet, expenses, split, settle up | 2, 5 | |
 | 14 | Trip estimate | 6, 8, 13 | |
-| 15 | Whole trip offline + sync | all | |
+| 15 | Whole trip offline + sync (free; start the offline copy of tickets in 9) | all | |
 | 16 | Fun notifications, push on phones | 1, 9 | |
 | Later | Weather + Plan B nudge, emergency card, trip recap, other currencies | | |
 
@@ -74,6 +74,7 @@ Done means merged and checked on a phone.
 ## 6. Decisions (newest first)
 | Date | Decision | Why / what we said no to |
 |---|---|---|
+| Dec 9 | Name search continues; working name stays Tripmate (crowded in App Store) | Ourgo/Troopy/All Going rejected: not catchy |
 | Dec 9 | Look like a top-tier native app; real map in the app (MapKit / Google Maps) | User: "not a mock-up feel" |
 | Dec 9 | No "flight" or other plan types. Any plan has tickets, checklist, remind me | One flow for everything; types add screens and confusion |
 | Dec 9 | A plan's time is in its place's zone; show "your time" when different | Parents flying from India, son in the US |
@@ -94,7 +95,14 @@ Short .com names are all taken. Checked Dec 9 (free = not registered that day):
 - Free: ourgo.app, troopy.app, allgoing.app, gotripmate.app, tripmatehq.com + tripmatehq.app, kindtrip.app, everyonego.app, yaatri.app
 - Taken (.com and .app): tripmate, bunchly, ourly, tagalong, kinly, roamly, triply, tripsy, crewly, letsgo, wego, packly, mately, and about 60 more
 
-## 8. Mistakes not to repeat
+## 8. Testing and launch (notes for later)
+- Now: private use only (you + wife). Web app installs to the Home Screen; Android via an EAS internal build (free); iPhone dev build with a free Apple ID lasts 7 days. Pay Apple's $99 only when others need it.
+- At 70–80% done: brand, pricing, marketing. Research: `research/Trip app market research.md` (project files).
+- Pricing bet: free core (lists, trips, voting, splitting, offline); Family Plus about $4.99/mo or $39.99/yr for the whole household; Trip Pass about $6.99 per trip. Never charge for basic splitting (Tricount is free).
+- First markets: Canada, US, UK, Australia; India as free guests. Languages: English + Canadian French first, then Hindi/Punjabi, Spanish. No built-in translator; a "show to driver" address card.
+- Growth: trip invite links; community trip clubs (Brampton 55+ clubs, Meetup groups); agents as referral partners only.
+
+## 9. Mistakes not to repeat
 - A plan added or moved went to the end of the day. Always use the first-free-gap rule.
 - Plans with no length showed "0 min" and empty time cards. Hide zero lengths.
 - Long cards were cut off inside scrolling lists. Children of a scrolling column must not shrink.
