@@ -92,7 +92,8 @@ Done means merged and checked on a phone.
 
 ## 7. Name and domain (open)
 Short .com names are all taken. Checked Dec 9 (free = not registered that day):
-- Free: ourgo.app, troopy.app, allgoing.app, gotripmate.app, tripmatehq.com + tripmatehq.app, kindtrip.app, everyonego.app, yaatri.app
+- Free: heytripmate.com, gettripmate.com, usetripmate.com, hellotripmate.com, tripmatehq.com (all also .app); tripowl.app, tripkite.app, joytrip.app, readytrip.app
+- Rejected by user: ourgo, troopy, allgoing (not catchy). "TripMate" already used by 5+ App Store apps.
 - Taken (.com and .app): tripmate, bunchly, ourly, tagalong, kinly, roamly, triply, tripsy, crewly, letsgo, wego, packly, mately, and about 60 more
 
 ## 8. Testing and launch (notes for later)
